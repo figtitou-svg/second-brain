@@ -60,3 +60,21 @@ def test_at_most_three_hours_a_day():
         per_day[b.start.date()] = per_day.get(b.start.date(), 0) + b.minutes
     assert per_day and max(per_day.values()) <= 180
     assert sum(per_day.values()) + sum(res.unplaced.values()) == 600   # vendredi -> dimanche : 9 h au plus
+
+
+def test_manual_event_takes_franck_slot_and_moved_block_keeps_3h_cap():
+    from coach.models import Event
+    db = Database(":memory:")
+    sched = CoachScheduler(db, FakeCalendarClient(), load_rules(FROZEN), lambda t, b=None: None, now_fn=lambda: NOW)
+    store.configure(db, sched)
+    store.ensure_work_quota()
+    blk = min((b for b in db.list_blocks(open_only=True) if b.start > NOW + timedelta(hours=1)), key=lambda b: b.start)
+    ev = Event(title="Dentiste", start=blk.start, end=blk.end)
+    db.add_event_if_new(ev)
+    assert "passe avant" in store.add_event(ev.id)
+    mine = [b for b in db.list_blocks(open_only=True) if b.task_id == blk.task_id]
+    assert not any(b.start < ev.end and b.end > ev.start for b in mine)          # le rendez-vous gagne
+    per_day = {}
+    for b in mine:
+        per_day[b.start.date()] = per_day.get(b.start.date(), 0) + b.minutes
+    assert max(per_day.values()) <= 180 and sum(per_day.values()) == 600

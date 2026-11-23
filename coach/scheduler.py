@@ -133,15 +133,18 @@ class CoachScheduler:
         busy = [iv for iv in busy_all if iv not in freed]
         gone = {b.id for blks in victims.values() for b in blks}
         used: dict = {}
+        task_day: dict = {}                             # heures de job : ce qui est déjà posé chaque jour
         for ob in self.db.list_blocks(open_only=True):  # plafond quotidien : compter les blocs déjà placés
             if ob.id not in gone:
                 d = ob.start.astimezone(self.tz).date()
                 used[d] = used.get(d, 0) + ob.minutes
+                if ob.task_id.startswith(work_quota.PREFIX):
+                    task_day[(ob.task_id, d)] = task_day.get((ob.task_id, d), 0) + ob.minutes
         planned = every
         if not_before:  # l'utilisateur a choisi de reporter : si rien ne tient avant l'échéance, on dépasse l'échéance
             planned = [t.model_copy(update={"due": not_before + timedelta(days=7)})
                        if t.id in mine and t.due and t.due < not_before + timedelta(days=7) else t for t in every]
-        res = plan_detailed(planned, busy, self.rules, now, used, not_before, mine if not_before else None)
+        res = plan_detailed(planned, busy, self.rules, now, used, not_before, mine if not_before else None, task_day)
         return res, every
 
     def _place(self, tasks: list[Task], reuse_event: dict[str, str] | None = None,

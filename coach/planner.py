@@ -68,6 +68,7 @@ def plan_detailed(
     tasks: list[Task], busy: list[Interval], rules: Rules, now: datetime,
     already_used: dict[date, int] | None = None, not_before: datetime | None = None,
     not_before_ids: set[str] | None = None,
+    task_day_used: dict[tuple[str, date], int] | None = None,
 ) -> PlanResult:
     """`already_used` : minutes de focus déjà placées par jour (blocs existants), pour le plafond quotidien.
     `not_before` : rien n'est placé avant (report à demain, à la semaine prochaine) ;
@@ -112,7 +113,8 @@ def plan_detailed(
             start_from = max(start_from, lead)
         remaining = task.estimated_minutes
         min_b, max_b = work_quota.block_limits(task) or (min_rule, max_rule)   # heures de job : 1 h à 1 h 30
-        per_day, mine = work_quota.daily_max(task), {}                          # heures de job : 3 h par jour au plus
+        per_day = work_quota.daily_max(task)                                   # heures de job : 3 h par jour au plus,
+        mine = {d: m for (tid, d), m in (task_day_used or {}).items() if tid == task.id}   # blocs déjà posés compris
         day = start_from.date()
         while remaining > 0 and day <= due.date():
             hours = (
