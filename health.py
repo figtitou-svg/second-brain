@@ -52,6 +52,9 @@ def describe(exc: BaseException) -> tuple[str, str, int]:
     if "insufficient" in blob.lower() and ("scope" in blob.lower() or "permission" in blob.lower()):
         return ("google_auth", "Il manque une autorisation Google (nouvelle fonction). Refaire l'authentification "
                 "Google pour l'accorder.", 1)
+    if name in ("TimeoutError", "ConnectionResetError", "abort"):   # lenteur passagère : alerte si elle dure
+        return ("", "Le serveur ne répond pas à temps (saturé ou réseau). Le bot réessaie et rattrape au passage "
+                "suivant.", 4)
     if "timeRangeTooLong" in blob:
         return ("", "Google Calendar a refusé une plage de dates trop longue.", 2)
     if name == "HTTPStatusError" and ("401" in text or "403" in text):

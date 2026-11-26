@@ -145,3 +145,39 @@ def test_account_alerts_are_never_read(mem):
     assert ingest_imap.poll(lambda *a: None, cfg, lambda h, p: imap, date(2026, 11, 11)) == 1
     assert len(mem) == 1 and "123456" not in mem[0][0]
     assert not [c for c in imap.calls if c[0] == "FETCH" and c[1] == b"1" and c[2] == "(BODY.PEEK[])"]
+
+
+def test_slow_server_is_retried_but_a_refused_login_is_not():
+    import imaplib
+    import pytest
+    cfg = {"host": "h", "port": 993, "user": "u", "password": "p", "folders": [], "days": 2}
+    calls, waits = [], []
+
+    class Conn:
+        def __init__(self, exc):
+            self.exc = exc
+
+        def login(self, u, p):
+            if self.exc:
+                raise self.exc
+            return "OK", [b""]
+
+        def logout(self):
+            pass
+
+    def connect_slow_twice(host, port):
+        calls.append(1)
+        return Conn(TimeoutError("read timed out") if len(calls) < 3 else None)
+    assert ingest_imap.poll(lambda *a: None, cfg, connect_slow_twice, sleep=waits.append) == 0
+    assert len(calls) == 3 and waits == [20, 60]
+
+    calls.clear(), waits.clear()
+    with pytest.raises(TimeoutError):                       # toujours lent : l'erreur remonte après 3 essais
+        ingest_imap.poll(lambda *a: None, cfg, lambda h, p: calls.append(1) or Conn(TimeoutError()), sleep=waits.append)
+    assert len(calls) == 3
+
+    calls.clear(), waits.clear()
+    with pytest.raises(imaplib.IMAP4.error):                # mot de passe refusé : un seul essai
+        ingest_imap.poll(lambda *a: None, cfg, lambda h, p: calls.append(1) or Conn(imaplib.IMAP4.error("auth failed")),
+                         sleep=waits.append)
+    assert len(calls) == 1 and waits == []

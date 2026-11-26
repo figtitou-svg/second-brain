@@ -12,6 +12,7 @@ import imaplib
 import logging
 import os
 import re
+import time
 from datetime import date, datetime, timedelta
 from email import policy
 from typing import Any, Callable
@@ -147,13 +148,34 @@ def _poll_folder(conn: Any, folder: str, since: str, notify: Notify, skip: list[
     return n
 
 
+TIMEOUT = 90                      # le serveur INSA met parfois longtemps à répondre, surtout à l'identification
+RETRY_DELAYS = (20, 60)           # secondes avant le 2e puis le 3e essai
+TRANSIENT = (OSError, imaplib.IMAP4.abort)   # lenteur ou coupure (TimeoutError compris), jamais un mauvais mot de passe
+
+
 def poll(notify: Notify, cfg: dict[str, Any] | None = None,
-         connect: Callable[[str, int], Any] | None = None, today: date | None = None) -> int:
-    """Traite les mails INSA non encore vus des derniers jours. Retourne le nombre de nouveaux mails."""
+         connect: Callable[[str, int], Any] | None = None, today: date | None = None,
+         sleep: Callable[[float], None] = time.sleep) -> int:
+    """Traite les mails INSA non encore vus des derniers jours. Retourne le nombre de nouveaux mails.
+
+    Une lenteur ou une coupure du serveur est réessayée (les mails déjà traités ne le sont pas deux fois) ; un
+    refus d'identification (`IMAP4.error`) remonte aussitôt, pour ne pas bloquer le compte à force d'essais."""
     cfg = cfg or config()
     if cfg is None:
         return 0
-    connect = connect or (lambda host, port: imaplib.IMAP4_SSL(host, port, timeout=30))
+    connect = connect or (lambda host, port: imaplib.IMAP4_SSL(host, port, timeout=TIMEOUT))
+    for delay in (*RETRY_DELAYS, None):
+        try:
+            return _poll_once(notify, cfg, connect, today)
+        except TRANSIENT as exc:
+            if delay is None:
+                raise
+            log.warning("mail INSA : serveur lent (%s), nouvel essai dans %d s", type(exc).__name__, delay)
+            sleep(delay)
+    return 0                       # jamais atteint
+
+
+def _poll_once(notify: Notify, cfg: dict[str, Any], connect: Callable[[str, int], Any], today: date | None) -> int:
     conn = connect(cfg["host"], cfg["port"])
     try:
         _ok(conn.login(cfg["user"], cfg["password"]))
