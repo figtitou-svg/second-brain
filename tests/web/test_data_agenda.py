@@ -93,7 +93,9 @@ def test_agenda_week_has_seven_days_from_monday():
     db, sched, cache = env()
     week = data.agenda_week(db, sched, cache, date(2026, 10, 26))
     assert [d.day for d in week] == [date(2026, 10, 26) + timedelta(days=i) for i in range(7)]
-    assert week[5].window_start.hour == 10 and week[5].window_end.hour == 20      # samedi : plage du week-end
+    # vue de plusieurs jours : une plage commune (la plus large), pour aligner les colonnes
+    assert {(d.window_start.hour, d.window_end.hour) for d in week} == {(8, 22)}
+    assert data.agenda_day(db, sched, cache, date(2026, 10, 31)).window_start.hour == 10   # samedi seul : sa plage
 
 
 def test_week_summary_minutes_per_project_and_counts():

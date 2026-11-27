@@ -101,9 +101,9 @@ def test_bad_query_params_fall_back():
             r = await c.get(url)
             text = await r.text()
             assert r.status == 200 and "indisponible" not in text and "%22" not in text, url
-            assert 'href="/agenda?jour=2026-10-26"' in text, url                   # retombe sur aujourd'hui
+            assert 'href="/agenda?vue=3j&amp;jour=2026-10-24"' in text, url               # 3 jours avant aujourd'hui
             if not url.startswith("/fragment/"):
-                assert 'data-refresh="/fragment/agenda?vue=jour&amp;jour=2026-10-27"' in text, url
+                assert 'data-refresh="/fragment/agenda?vue=3j&amp;jour=2026-10-27"' in text, url
         r = await c.get("/taches?filtre=%3Cscript%3E")
         text = await r.text()
         assert r.status == 200 and "<script>alert" not in text and "&lt;script&gt;" not in text.split("<main")[1]
@@ -178,9 +178,10 @@ def test_agenda_page_block_buttons_and_navigation():
 
     async def scenario(c):
         await login(c)
-        text = await (await c.get("/agenda?jour=2026-10-27")).text()
+        text = await (await c.get("/agenda?vue=jour&jour=2026-10-27")).text()
         assert f'data-cb="ok:{b.id}"' in text and f'data-cb="rep:{b.id}"' in text
-        assert 'href="/agenda?jour=2026-10-26"' in text and 'href="/agenda?jour=2026-10-28"' in text
+        assert 'href="/agenda?vue=jour&amp;jour=2026-10-26"' in text and 'href="/agenda?vue=jour&amp;jour=2026-10-28"' in text
+        assert f'data-move="b:{b.id}"' in text                         # déplaçable au doigt
         week = await (await c.get("/agenda?vue=semaine&jour=2026-10-27")).text()
         assert "lun." in week.lower() and "dim." in week.lower()
         assert 'data-refresh="/fragment/agenda?vue=semaine&amp;jour=2026-10-27"' in week
@@ -277,10 +278,10 @@ def test_agenda_day_shows_timeline_dues_and_now_line_only_today():
 
     async def scenario(c):
         await login(c)
-        today = await (await c.get("/agenda?jour=2026-10-27")).text()
+        today = await (await c.get("/agenda?vue=jour&jour=2026-10-27")).text()
         assert "[BD] TP" in today and "nowline" in today and "Aujourd" in today
-        assert "mardi 27 octobre" in today and "Échéances du jour" in today and "18h00" in today
-        other = await (await c.get("/agenda?jour=2026-10-28")).text()
+        assert "mardi 27 octobre" in today and "échéance 18h00" in today
+        other = await (await c.get("/agenda?vue=jour&jour=2026-10-28")).text()
         assert "nowline" not in other and "Rien de prévu" in other and "mercredi 28 octobre" in other
     run(app, scenario)
 
@@ -328,11 +329,11 @@ def test_agenda_day_positions_overlapping_items_in_lanes_and_escapes_titles():
 
     async def scenario(c):
         await login(c)
-        text = await (await c.get("/agenda?jour=2026-10-27")).text()
+        text = await (await c.get("/agenda?vue=jour&jour=2026-10-27")).text()
         assert "<b>Projet</b>" not in text and "&lt;b&gt;Projet&lt;/b&gt; A" in text
         assert "--lane: 0; --lanes: 2" in text and "--lane: 1; --lanes: 2" in text
         assert "top: 42.86%" in text                    # 14h dans la fenêtre 8h–22h
-        assert "14h00–15h00" in text and 'class="hour"' in text
+        assert "14h00–15h00" in text and 'class="gline"' in text
     run(app, scenario)
 
 
@@ -346,13 +347,16 @@ def test_agenda_week_highlights_today_and_lists_items_as_chips():
     async def scenario(c):
         await login(c)
         week = await (await c.get("/agenda?vue=semaine&jour=2026-10-27")).text()
-        assert week.count('class="wday') == 7 and week.count('class="wday today"') == 1
-        assert 'href="/agenda?jour=2026-10-27" aria-current="date"' in week
+        assert week.count('class="gcol') == 7 and week.count('class="gcol today"') == 1
+        assert 'href="/agenda?vue=jour&amp;jour=2026-10-27" aria-current="date"' in week
         assert 'href="/agenda?vue=semaine&amp;jour=2026-10-19"' in week
         assert 'href="/agenda?vue=semaine&amp;jour=2026-11-02"' in week
-        assert "[IA] Entraîner" in week and "09h00" in week and "nowline" not in week
+        assert "[IA] Entraîner" in week and "09h00" in week
         other = await (await c.get("/agenda?vue=semaine&jour=2026-11-04")).text()
-        assert 'class="wday today"' not in other
+        assert 'class="gcol today"' not in other and "nowline" not in other
+        three = await (await c.get("/agenda?jour=2026-10-27")).text()        # 3 jours par défaut
+        assert three.count('class="gcol') == 3 and 'data-vue="3j" aria-current' not in three
+        assert '<a href="/agenda?vue=3j&amp;jour=2026-10-27" aria-current="true" data-vue="3j">' in three
     run(app, scenario)
 
 
@@ -644,9 +648,9 @@ def test_agenda_week_merges_deadlines_with_items_by_time():
     async def scenario(c):
         await login(c)
         week = await (await c.get("/agenda?vue=semaine&jour=2026-10-27")).text()
-        day = next(s for s in week.split('<section class="wday')[1:] if "Bloc du matin" in s)
-        assert day.index("Rendu tôt") < day.index("Bloc du matin") < day.index("Rendu tard")
-        assert "⚑ 08h00" in day and "09h00" in day and "⚑ 18h00" in day
+        col = week.split('class="gday">')[3].split("</div>")[0]       # jeudi 29 : ses échéances sous le jour
+        assert col.index("Rendu tôt") < col.index("Rendu tard")
+        assert "Bloc du matin" in week
     run(app, scenario)
 
 

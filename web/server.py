@@ -44,7 +44,9 @@ SECURITY_HEADERS = {
 _HEX64 = re.compile(r"[0-9a-f]{64}")
 _COOKIE_VALUE = re.compile(r"([0-9]{1,12})\.([0-9a-f]{32})\.([0-9a-f]{64})")
 _ISO_DAY = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
-AGENDA_VUES = ("jour", "semaine")
+_ISO_MOMENT = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(:[0-9]{2})?([+-][0-9]{2}:[0-9]{2})?")
+_MOVE_REF = re.compile(r"[be]:[A-Za-z0-9_-]{1,64}")
+AGENDA_VUES = ("jour", "3j", "semaine")
 PROJECT_NOT_FOUND = "Projet introuvable."
 NOTE_NOT_FOUND = "Note introuvable."
 TASK_NOT_FOUND = "Tâche introuvable."
@@ -353,6 +355,22 @@ def create_app(deps: Deps, password: str, secret: str, clock: Callable[[], float
         changed()
         return page("_exchange.html", request, ex=actions.Exchange(time.time(), "", [Reply(text)]))
 
+    async def move_item(request: web.Request) -> web.Response:
+        """Agenda : créneau glissé au doigt (`ref` b:<bloc> / e:<rendez-vous>, `start`, `end` facultatif)."""
+        form = await request.post()
+        ref, start, end = str(form.get("ref", "")), str(form.get("start", "")), str(form.get("end", "")) or None
+        if not _MOVE_REF.fullmatch(ref) or not _ISO_MOMENT.fullmatch(start) or (end and not _ISO_MOMENT.fullmatch(end)):
+            text = "⚠️ Déplacement illisible : recharge la page."
+        else:
+            try:
+                text = await blocking(deps.svc.coach.move_item, ref, start, end)
+            except Exception:  # noqa: BLE001 - jamais de trace Python à l'écran
+                log.exception("déplacement d'un créneau échoué")
+                text = actions.CLICK_FAILED
+        badge_cache.invalidate()
+        changed()
+        return page("_exchange.html", request, ex=actions.Exchange(time.time(), "", [Reply(text)]))
+
     async def mark_read(request: web.Request) -> web.Response:
         """Fil « À voir » : `ids` (« 3,5,8 ») lus, ou tous si `all=1`. Réponse vide (204)."""
         form = await request.post()
@@ -427,8 +445,8 @@ def create_app(deps: Deps, password: str, secret: str, clock: Callable[[], float
         return full, fragment
 
     def agenda_params(request: web.Request) -> tuple:
-        vue = request.query.get("vue", "jour")      # valeur invalide -> valeur par défaut, jamais réaffichée
-        return parse_day(request.query.get("jour", "")), vue if vue in AGENDA_VUES else "jour"
+        vue = request.query.get("vue", "3j")        # valeur invalide -> valeur par défaut, jamais réaffichée
+        return parse_day(request.query.get("jour", "")), vue if vue in AGENDA_VUES else "3j"
 
     pages = {
         "agenda": organisation("agenda", "agenda", "agenda", agenda_params),
@@ -495,6 +513,7 @@ def create_app(deps: Deps, password: str, secret: str, clock: Callable[[], float
         web.post("/say", protected(say)), web.post("/click", protected(click)),
         web.post("/taches/{id}/modifier", protected(edit_task)),
         web.post("/a-voir/lu", protected(mark_read)),
+        web.post("/agenda/deplacer", protected(move_item)),
         web.get("/events", protected(events)), web.get("/fragment/message/{id}", protected(message_fragment)),
         *[route for name, (full, fragment) in pages.items()
           for route in (web.get(f"/{name}", protected(full)), web.get(f"/fragment/{name}", protected(fragment)))],

@@ -497,6 +497,82 @@ def remove_event(event_id: str) -> str:
     return f"🗑 <b>{fmt.esc(ev.title)}</b> est retiré de l'agenda."
 
 
+MOVE_MIN, MOVE_MAX = 15, 12 * 60          # durée d'un créneau déplacé, en minutes
+
+
+def _local(text: str | None, tz) -> datetime | None:
+    if not text:
+        return None
+    d = datetime.fromisoformat(str(text).strip())
+    return d.replace(tzinfo=tz) if d.tzinfo is None else d.astimezone(tz)
+
+
+def move_item(ref: str, start: str, end: str | None = None) -> str:
+    """Agenda du site : un créneau glissé au doigt. `ref` = « b:<bloc> » (tâche planifiée, heures de job) ou
+    « e:<rendez-vous> ». Le créneau est posé à l'heure demandée (et épinglé) ; le bot range les autres autour."""
+    db, sched = _need()
+    kind, _, item_id = (ref or "").partition(":")
+    try:
+        new_start, new_end = _local(start, sched.tz), _local(end, sched.tz)
+    except ValueError:
+        return "⚠️ Heure illisible."
+    if new_start is None:
+        return "⚠️ Heure manquante."
+    with sched.lock:
+        if kind == "b":
+            b = db.get_block(item_id)
+            task = db.get_task(b.task_id) if b else None
+            if b is None or task is None or b.outcome is not None:
+                return "Créneau introuvable (déjà fait ou déplacé ?)."
+            new_end = new_end or new_start + (b.end - b.start)
+            minutes = (new_end - new_start).total_seconds() / 60
+            if not MOVE_MIN <= minutes <= MOVE_MAX:
+                return "⚠️ Durée impossible (entre 15 min et 12 h)."
+            db.set_block_times(b.id, new_start, new_end, pinned=True)
+            if b.calendar_event_id:
+                try:
+                    sched.calendar.move_event(b.calendar_event_id, new_start, new_end)
+                except Exception:  # noqa: BLE001 - le site garde la nouvelle heure ; Google suivra au prochain passage
+                    log.warning("bloc %s : déplacement Google impossible", b.id, exc_info=True)
+            name = work_quota.label(task) if work_quota.is_quota(task) else task.title
+            notes = sched.make_room(new_start, new_end, keep=b.id)
+            if work_quota.is_quota(task):
+                day = new_start.date()
+                used = sum(x.minutes for x in db.list_blocks(open_only=False)
+                           if x.task_id.startswith(work_quota.PREFIX) and x.outcome in (None, "done")
+                           and x.start.astimezone(sched.tz).date() == day)
+                if used > work_quota.DAILY_MAX:
+                    notes.append(f"⚠️ Ça fait {fmt.dur(used)} de job ce jour-là (d'habitude 3 h au plus).")
+        elif kind == "e":
+            ev = next((e for e in db.list_events("added") if e.id == item_id), None)
+            if ev is None:
+                return "Rendez-vous introuvable."
+            new_end = new_end or new_start + (ev.end - ev.start)
+            minutes = (new_end - new_start).total_seconds() / 60
+            if not MOVE_MIN <= minutes <= MOVE_MAX:
+                return "⚠️ Durée impossible (entre 15 min et 12 h)."
+            db.set_event_times(ev.id, new_start, new_end)
+            if ev.calendar_event_id:
+                try:
+                    sched.calendar.move_event(ev.calendar_event_id, new_start, new_end)
+                except Exception:  # noqa: BLE001
+                    log.warning("rendez-vous %s : déplacement Google impossible", ev.id, exc_info=True)
+            name = ev.title
+            notes = sched.resolve_conflicts()
+        else:
+            return "Ce créneau ne se déplace pas (cours de l'école ou agenda importé)."
+    try:
+        clash = [t for s, e, t in sched.calendar.agenda(new_start, new_end)
+                 if s < new_end and e > new_start and not agenda_rules.is_hidden(t, s)] if kind == "b" else []
+    except Exception:  # noqa: BLE001 - agenda injoignable : pas d'avertissement, le déplacement est fait
+        clash = []
+    head = (f"↔️ <b>{fmt.esc(name)}</b> : {fmt.day_short(new_start)} "
+            f"{fmt.hm(new_start)}–{fmt.hm(new_end)}")
+    if clash:
+        head += f"\n⚠️ Ça chevauche « {fmt.esc(clash[0])} »."
+    return "\n".join([head, *notes])
+
+
 def hide_occurrence(key: str) -> str:
     """« Masquer cet événement » : cette séance seule disparaît (agenda et planning) ; Google n'est pas touché."""
     _need()[0].hide_occurrence(key)

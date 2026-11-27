@@ -420,6 +420,7 @@ class AgendaItem:
     from_mail: bool = False       # rendez-vous tiré d'un mail
     event_id: str | None = None   # rendez-vous ajouté par le bot (fiche : « Supprimer »)
     hide_key: str | None = None   # événement d'un agenda (cours, Google, rugby) : « Masquer cet événement »
+    move: str | None = None       # déplaçable au doigt : « b:<bloc> » ou « e:<rendez-vous> » ; None = verrouillé
 
 
 @dataclass(frozen=True)
@@ -437,15 +438,27 @@ class DayView:
     window_end: datetime
     items: list[AgendaItem]
     dues: list[DueItem]
+    load: int = 0                 # % de la plage occupée (jauge sous le nom du jour)
 
 
 def week_start(day: date) -> date:
     return day - timedelta(days=day.weekday())
 
 
-def _window(sched, day: date) -> tuple[datetime, datetime]:
-    hours = sched.rules.allowed_hours.weekend if day.weekday() >= 5 else sched.rules.allowed_hours.weekday
-    return (datetime.combine(day, hours.start, tzinfo=sched.tz), datetime.combine(day, hours.end, tzinfo=sched.tz))
+def _window(sched, day: date, span=None) -> tuple[datetime, datetime]:
+    """Plage affichée d'un jour : ses heures permises, ou `span` (heure de début, heure de fin) commune à une vue
+    de plusieurs jours (les colonnes sont alors alignées)."""
+    if span is None:
+        hours = sched.rules.allowed_hours.weekend if day.weekday() >= 5 else sched.rules.allowed_hours.weekday
+        span = (hours.start, hours.end)
+    return (datetime.combine(day, span[0], tzinfo=sched.tz), datetime.combine(day, span[1], tzinfo=sched.tz))
+
+
+def common_span(sched, days: list[date]):
+    """(début le plus tôt, fin la plus tardive) des heures permises de ces jours."""
+    rules = sched.rules.allowed_hours
+    hours = [rules.weekend if d.weekday() >= 5 else rules.weekday for d in days]
+    return min(h.start for h in hours), max(h.end for h in hours)
 
 
 def _lanes(items: list[AgendaItem]) -> list[AgendaItem]:
@@ -471,22 +484,22 @@ def _lanes(items: list[AgendaItem]) -> list[AgendaItem]:
     return out
 
 
-def agenda_day(db: Database, sched, agenda: AgendaCache, day: date) -> DayView:
-    ws, we = _window(sched, day)
+def agenda_day(db: Database, sched, agenda: AgendaCache, day: date, span=None) -> DayView:
+    ws, we = _window(sched, day, span)
     colors = project_colors(db)
     tasks = {t.id: t for t in db.list_tasks()}
     items: list[AgendaItem] = []
 
     def add(kind: str, title: str, color: str, s: datetime, e: datetime, block_id: str | None = None,
             task_id: str | None = None, from_mail: bool = False, event_id: str | None = None,
-            hide_key: str | None = None) -> None:
+            hide_key: str | None = None, move: str | None = None) -> None:
         s2, e2 = max(s, ws), min(e, we)
         if e2 <= s2:
             return
         top = _pct(s2, ws, we)
         items.append(AgendaItem(kind, title, color, s, e, round(top, 2), round(_pct(e2, ws, we) - top, 2),
                                 block_id=block_id, task_id=task_id, from_mail=from_mail, event_id=event_id,
-                                hide_key=hide_key))
+                                hide_key=hide_key, move=move))
 
     for b in db.list_blocks():
         t = tasks.get(b.task_id)
@@ -494,26 +507,38 @@ def agenda_day(db: Database, sched, agenda: AgendaCache, day: date) -> DayView:
             continue
         if not work_quota.is_quota(t) and (b.outcome == "done" or t.status in ("done", "dropped")):
             continue                                   # tâche faite : elle quitte l'agenda
-        if work_quota.is_quota(t):   # heures de job : un créneau d'agenda, pas une tâche (aucune action)
+        if work_quota.is_quota(t):   # heures de job : un créneau d'agenda, pas une tâche (on peut le déplacer)
             name = work_quota.label(t)
-            add("event", name, agenda_rules.color_of(name), b.start, b.end)
+            add("event", name, agenda_rules.color_of(name), b.start, b.end,
+                move=f"b:{b.id}" if b.outcome is None else None)
             continue
         add("block", t.title, _color(colors, t.project_id), b.start, b.end, b.id if b.outcome is None else None,
-            task_id=t.id)
+            task_id=t.id, move=f"b:{b.id}" if b.outcome is None else None)
     for e in db.list_events("added"):
         add("event", e.title, agenda_rules.color_of(e.title), e.start, e.end,
-            from_mail=(e.source_id or "").startswith(("gmail:", "insa:")), event_id=e.id)
+            from_mail=(e.source_id or "").startswith(("gmail:", "insa:")), event_id=e.id, move=f"e:{e.id}")
     for s, e, title in agenda.get(ws, we):
         if not agenda_rules.is_hidden(title, s):   # masqué depuis l'agenda : effet immédiat malgré le cache Google
             add("course", title, agenda_rules.color_of(title), s, e, hide_key=agenda_rules.occurrence_key(title, s))
     dues = [DueItem(t.title, t.due, _color(colors, t.project_id), t.id)
             for t in sorted(tasks.values(), key=lambda t: t.due or ws)
             if t.status in projects.OPEN and t.due is not None and t.due.astimezone(sched.tz).date() == day]
-    return DayView(day, ws, we, _lanes(items), dues)
+    load = dashboard.day_load(day, day, (ws, we), [(i.start, i.end) for i in items]).pct
+    return DayView(day, ws, we, _lanes(items), dues, load)
 
 
 def agenda_week(db: Database, sched, agenda: AgendaCache, monday: date) -> list[DayView]:
-    return [agenda_day(db, sched, agenda, monday + timedelta(days=i)) for i in range(7)]
+    return agenda_days(db, sched, agenda, monday, 7)
+
+
+def agenda_days(db: Database, sched, agenda: AgendaCache, first: date, n: int) -> list[DayView]:
+    """`n` jours à partir de `first`, sur une même plage d'heures (colonnes alignées dans la grille)."""
+    days = [first + timedelta(days=i) for i in range(n)]
+    span = common_span(sched, days)
+    return [agenda_day(db, sched, agenda, d, span) for d in days]
+
+
+AGENDA_SPANS = {"jour": 1, "3j": 3, "semaine": 7}
 
 
 @dataclass(frozen=True)
@@ -956,15 +981,18 @@ class Views:
         return (self._clock() if self._clock else self.sched.now()).astimezone(self.sched.tz)
 
     def agenda(self, day: date | None, vue: str) -> dict:
+        """Vue jour, 3 jours (à partir du jour demandé) ou semaine (du lundi), en grille horaire commune."""
         now = self.now()
         today = now.date()
         day = day or today
-        if vue == "semaine":
-            monday = week_start(day)
-            return {"vue": "semaine", "day": day, "today": today, "monday": monday,
-                    "days": agenda_week(self.db, self.sched, self.agenda_cache, monday)}
-        return {"vue": "jour", "day": day, "today": today, "now": now,
-                "view": agenda_day(self.db, self.sched, self.agenda_cache, day)}
+        vue = vue if vue in AGENDA_SPANS else "3j"
+        n = AGENDA_SPANS[vue]
+        first = week_start(day) if vue == "semaine" else day
+        days = agenda_days(self.db, self.sched, self.agenda_cache, first, n)
+        step = 7 if vue == "semaine" else n
+        return {"vue": vue, "day": day, "today": today, "now": now, "first": first, "n": n, "days": days,
+                "prev": first - timedelta(days=step), "next": first + timedelta(days=step),
+                "monday": week_start(day), "view": days[0] if n == 1 else None}
 
     def focus(self) -> list[FocusRow]:
         return focus_rows(self.sched, self.now())

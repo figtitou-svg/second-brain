@@ -336,8 +336,8 @@ class CoachScheduler:
         for blk in blocks:
             hit = next(((s, e, t) for s, e, t in fixed if blk.start < e and blk.end > s), None)
             task = self.db.get_task(blk.task_id)
-            if hit is None or task is None or task.status in ("done", "dropped"):
-                continue
+            if hit is None or blk.pinned or task is None or task.status in ("done", "dropped"):
+                continue                       # un bloc déplacé à la main (épinglé) reste où il a été posé
             self.db.delete_block(blk.id)
             reuse = {task.id: blk.calendar_event_id} if blk.calendar_event_id else None
             res = self._place([task.model_copy(update={"estimated_minutes": blk.minutes})], reuse)
@@ -360,6 +360,31 @@ class CoachScheduler:
                 if not self.db.list_blocks(task.id, open_only=True):
                     self.db.set_task_status(task.id, "pending")
                 msgs.append(f"⚠️ {what} passe avant, mais je n'ai plus de créneau pour <b>{fmt.esc(task.title)}</b>.")
+        return msgs
+
+    def make_room(self, start: datetime, end: datetime, keep: str | None = None,
+                  now: datetime | None = None) -> list[str]:
+        """Un créneau vient d'être posé à la main sur [start, end[ : les autres blocs du coach qui le chevauchent
+        (pas encore commencés, pas épinglés) sont replacés ailleurs. Retourne un message par bloc déplacé."""
+        now = (now or self.now()).astimezone(self.tz)
+        msgs: list[str] = []
+        for blk in sorted(self.db.list_blocks(open_only=True), key=lambda b: b.start):
+            if blk.id == keep or blk.pinned or blk.start <= now or not (blk.start < end and blk.end > start):
+                continue
+            task = self.db.get_task(blk.task_id)
+            if task is None or task.status in ("done", "dropped"):
+                continue
+            self.db.delete_block(blk.id)
+            reuse = {task.id: blk.calendar_event_id} if blk.calendar_event_id else None
+            res = self._place([task.model_copy(update={"estimated_minutes": blk.minutes})], reuse)
+            nxt = next(iter(res.blocks), None)
+            name = work_quota.label(task) if work_quota.is_quota(task) else task.title
+            if nxt:
+                msgs.append(f"🔀 <b>{fmt.esc(name)}</b> laisse la place : {fmt.when(nxt.start)}")
+            else:
+                if not self.db.list_blocks(task.id, open_only=True):
+                    self.db.set_task_status(task.id, "pending")
+                msgs.append(f"⚠️ Plus de créneau pour <b>{fmt.esc(name)}</b> : elle attend dans tes tâches.")
         return msgs
 
     def _weekly(self, now: datetime) -> None:
