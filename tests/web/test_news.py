@@ -77,6 +77,25 @@ def test_daily_brief_is_written_once_and_survives_restart(tmp_path):
     assert again.brief("2026-11-27").lines == b.lines and again.brief("2026-11-28") is None
 
 
+def test_oldest_first_feeds_are_sorted_and_old_titles_skipped():
+    xml = b"""<rss><channel>
+<item><title>Vieille faille</title><link>https://c/1</link><pubDate>Mon, 17 Nov 2026 10:00:00 +0000</pubDate></item>
+<item><title>Faille Postfix</title><link>https://c/2</link><pubDate>Thu, 26 Nov 2026 10:00:00 +0000</pubDate></item>
+<item><title>Faille Laravel</title><link>https://c/3</link><pubDate>Fri, 27 Nov 2026 09:00:00 +0000</pubDate></item>
+</channel></rss>"""
+    items = news.parse(xml, 10)
+    assert [i.title for i in items] == ["Faille Laravel", "Faille Postfix", "Vieille faille"]
+    assert [i.title for i in news.parse(xml, 1)] == ["Faille Laravel"]
+    prompts = []
+    news.write_brief([news.Feed("Cyber", items)], lambda p: prompts.append(p) or "🔐 Faille Laravel corrigée.",
+                     "2026-11-27", NOW)
+    assert "Laravel" in prompts[0] and "Postfix" in prompts[0] and "Vieille" not in prompts[0]
+
+
+def test_cert_fr_is_a_default_source():
+    assert ("Cyber", "https://www.cert.ssi.gouv.fr/feed/") in news.DEFAULT_FEEDS
+
+
 def test_promos_never_reach_the_brief():
     for t in ("Black Friday : les meilleures offres", "Bon plan : la PS5 à prix cassé", "iPhone 16 à -30 %",
               "Les soldes d'hiver commencent", "Code promo Fnac", "Des centaines de deals chez Amazon"):

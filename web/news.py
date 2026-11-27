@@ -12,7 +12,7 @@ import threading
 import urllib.request
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Callable
@@ -20,7 +20,8 @@ from typing import Callable
 log = logging.getLogger("web.news")
 
 DEFAULT_FEEDS = (("Tech", "https://www.numerama.com/feed/"),
-                 ("Monde", "https://www.lemonde.fr/international/rss_full.xml"))
+                 ("Monde", "https://www.lemonde.fr/international/rss_full.xml"),
+                 ("Cyber", "https://www.cert.ssi.gouv.fr/feed/"))     # CERT-FR : alertes et avis de sécurité
 PER_FEED = 3
 MAX_BYTES = 2_000_000
 TIMEOUT = 10
@@ -53,11 +54,13 @@ class Brief:
 BRIEF_PATH = Path("data") / "news_brief.json"
 BRIEF_FROM = 6                   # heure locale à partir de laquelle on écrit le résumé du jour
 BRIEF_TITLES = 10                # titres par flux donnés à l'IA
+BRIEF_MAX_AGE = timedelta(days=2)   # un titre plus ancien n'est plus « l'actu du jour »
 BRIEF_PROMPT = (
-    "Voici les titres d'actualité du jour, par rubrique.\n{titles}\n\n"
+    "Voici les titres d'actualité récents, par rubrique.\n{titles}\n\n"
     "Écris un résumé du jour en EXACTEMENT 3 lignes, en français simple, sans markdown ni puce ni numéro : "
-    "une ligne tech (de préférence cybersécurité ou informatique), une ligne monde (géopolitique), et une ligne "
-    "sur le sujet le plus important qui reste. Chaque ligne fait au plus 22 mots, commence par un emoji qui la "
+    "une ligne cybersécurité (d'après la rubrique Cyber du CERT-FR si elle existe : la faille ou l'alerte la plus "
+    "importante, en nommant le produit touché ; sinon la meilleure info sécurité ou informatique), une ligne monde "
+    "(géopolitique), et une ligne tech ou science. Chaque ligne fait au plus 22 mots, commence par un emoji qui la "
     "résume, et dit l'essentiel (qui, quoi) sans formule d'introduction. Ignore complètement les promotions, "
     "bons plans, soldes, réductions et tests d'achat : ce ne sont pas des actualités."
 )
@@ -78,9 +81,13 @@ def is_promo(title: str) -> bool:
     return PROMO.search(title or "") is not None
 
 
-def write_brief(feeds: list[Feed], llm: Callable[[str], str], day: str) -> Brief | None:
-    """Demande le résumé à l'IA (sans les titres de promos) ; None si rien à résumer ou réponse inutilisable."""
-    kept = [(f.name, [i for i in f.items if not is_promo(i.title)][:BRIEF_TITLES]) for f in feeds]
+def write_brief(feeds: list[Feed], llm: Callable[[str], str], day: str,
+                now: datetime | None = None) -> Brief | None:
+    """Demande le résumé à l'IA (sans les promos ni les titres de plus de 2 jours) ; None si rien à résumer ou
+    réponse inutilisable."""
+    def fresh(i: Item) -> bool:
+        return now is None or i.at is None or now - i.at <= BRIEF_MAX_AGE
+    kept = [(f.name, [i for i in f.items if fresh(i) and not is_promo(i.title)][:BRIEF_TITLES]) for f in feeds]
     parts = [f"[{name}]\n" + "\n".join(f"- {i.title}" for i in items) for name, items in kept if items]
     if not parts:
         return None
@@ -124,15 +131,14 @@ def _safe_url(url: str | None) -> str | None:
 
 
 def parse(xml_bytes: bytes, limit: int = PER_FEED) -> list[Item]:
-    """Titres d'un flux RSS 2.0 ou Atom (les plus récents d'abord, tels que la source les donne)."""
+    """Titres d'un flux RSS 2.0 ou Atom, les plus récents d'abord (certaines sources, comme le CERT-FR, les
+    donnent du plus ancien au plus récent : on trie par date ; un titre sans date garde sa place relative)."""
     root = ET.fromstring(xml_bytes)
     out: list[Item] = []
     for it in root.iter("item"):
         title, url = (it.findtext("title") or "").strip(), _safe_url(it.findtext("link"))
         if title and url:
             out.append(Item(" ".join(title.split())[:160], url, _date(it.findtext("pubDate"))))
-        if len(out) >= limit:
-            return out
     for e in root.iter(f"{ATOM}entry"):
         title = (e.findtext(f"{ATOM}title") or "").strip()
         link = next((l.get("href") for l in e.findall(f"{ATOM}link") if l.get("rel") in (None, "alternate")), None)
@@ -140,9 +146,10 @@ def parse(xml_bytes: bytes, limit: int = PER_FEED) -> list[Item]:
         if title and url:
             out.append(Item(" ".join(title.split())[:160], url,
                             _date(e.findtext(f"{ATOM}updated") or e.findtext(f"{ATOM}published"))))
-        if len(out) >= limit:
-            break
-    return out
+    if any(i.at for i in out):
+        floor = datetime.min.replace(tzinfo=timezone.utc)
+        out.sort(key=lambda i: i.at or floor, reverse=True)
+    return out[:limit]
 
 
 def fetch(url: str) -> bytes:
@@ -194,7 +201,7 @@ class NewsCache:
         day = now.date().isoformat()
         if now.hour < BRIEF_FROM or self.brief(day) is not None:
             return False
-        b = write_brief(self.get(), llm, day)
+        b = write_brief(self.get(), llm, day, now)
         if b is None:
             return False
         self._brief = b
