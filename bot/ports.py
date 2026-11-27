@@ -62,6 +62,9 @@ class CoachPort(Protocol):
     def schedule_step(self, milestone_id: str) -> str: ...
     def report_outcome(self, block_id: str, outcome: str) -> str: ...  # done|not_finished|rescheduled|next_week
     def postpone_task(self, task_id: str, when: str) -> str: ...  # when : tomorrow|next_week|AAAA-MM-JJ
+    def review_pick(self, task_id: str) -> str: ...      # revue du soir : priorité de demain
+    def review_done(self) -> str: ...
+    def move_item(self, ref: str, start: str, end: str | None) -> str: ...   # agenda : déplacer un créneau
     def resolve(self, action: str, task_id: str) -> str: ...  # split|drop
     def replan_all(self) -> str: ...
     def focus(self) -> tuple[str, list[list[tuple[str, str]]]]: ...  # (texte HTML, boutons)
@@ -211,6 +214,15 @@ class CoachAdapter:
 
     def postpone_task(self, task_id: str, when: str) -> str:
         return self._store.postpone_task(task_id, when)
+
+    def review_pick(self, task_id: str) -> str:
+        return self._store.review_pick(task_id)
+
+    def review_done(self) -> str:
+        return self._store.review_done()
+
+    def move_item(self, ref: str, start: str, end: str | None) -> str:
+        return self._store.move_item(ref, start, end)
 
     def resolve(self, action: str, task_id: str) -> str:
         return self._store.resolve(action, task_id)

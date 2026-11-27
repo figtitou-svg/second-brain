@@ -542,6 +542,10 @@ class BotService:
             if action == "tpd":       # page de la tâche : reporter à la date choisie (« tpd:<id>:AAAA-MM-JJ »)
                 task_id, _, day = rest.rpartition(":")
                 return Reply(self.coach.postpone_task(task_id, day))
+            if action == "rvpick":    # revue du soir : ⭐ priorité de demain
+                return Reply(self.coach.review_pick(rest))
+            if action == "rvdone":
+                return Reply(self.coach.review_done())
             if action in ("tpo", "tnw"):
                 return Reply(self.coach.postpone_task(rest, "tomorrow" if action == "tpo" else "next_week"))
             if action == "mv":

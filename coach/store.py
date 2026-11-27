@@ -10,7 +10,7 @@ import re
 from datetime import datetime, timedelta
 
 from coach import dedupe, extract, fmt, project_assistant, project_service, project_watch
-from coach import agenda_rules, categories, priorities, rdv, work_quota
+from coach import agenda_rules, categories, priorities, rdv, review, work_quota
 from coach import focus as focus_rules
 from coach import infos as info_cases
 from coach.db import Database
@@ -592,6 +592,22 @@ def report_outcome(block_id: str, outcome: str) -> str:
     if outcome == "next_week":
         return sched.report(block_id, "rescheduled", "next_week")
     return sched.report(block_id, outcome)
+
+
+def review_pick(task_id: str) -> str:
+    """Revue du soir : ⭐ cette tâche est la priorité de demain."""
+    db, sched = _need()
+    return review.pick(db, sched, task_id)
+
+
+def review_done() -> str:
+    db, sched = _need()
+    return review.done(db, sched.now())
+
+
+def review_ping(notify, url: str | None) -> bool:
+    db, sched = _need()
+    return review.ping(db, sched.now(), notify, url)
 
 
 def postpone_task(task_id: str, when: str = "tomorrow") -> str:

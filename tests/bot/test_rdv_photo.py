@@ -71,3 +71,13 @@ def test_every_photo_is_read_for_events_and_tasks(tmp_path):
 def test_hour_buttons_shape():
     rows = rdv.hour_buttons("ev")
     assert rows[0][0] == ("08h", "rdvh:ev:0800") and rows[-1][-1] == ("🗑 Annuler", "evign:ev")
+
+
+def test_review_callbacks_reach_the_coach():
+    from bot.fakes import FakeCoach, FakeMemory, FakeRouter
+    from bot.handlers import BotService
+    coach = FakeCoach([])
+    svc = BotService(coach, FakeMemory(), FakeRouter(), 42)
+    assert "⭐" in svc.on_callback("rvpick:t1").text
+    assert "Revue faite" in svc.on_callback("rvdone").text
+    assert ("review_pick", "t1") in coach.calls and ("review_done",) in coach.calls

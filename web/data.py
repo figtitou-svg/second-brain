@@ -14,6 +14,7 @@ from typing import Callable
 from coach import focus as coach_focus
 from coach import agenda_rules, courses, fmt, priorities, work_quota
 from coach import project_service, project_watch, projects
+from coach import review as coach_review
 from coach.db import Database
 from coach.models import Suggestion, Task
 from web import dashboard, feed
@@ -233,8 +234,7 @@ def week_loads(db: Database, sched, agenda: AgendaCache, now: datetime, tasks: d
     return out
 
 
-def build_home(db: Database, sched, agenda: AgendaCache, now: datetime, notes=None, news=None,
-               review=None) -> Home:
+def build_home(db: Database, sched, agenda: AgendaCache, now: datetime, notes=None, news=None) -> Home:
     ws, we = day_window(sched, now)
     tasks = {t.id: t for t in db.list_tasks()}
     colors = project_colors(db)
@@ -318,7 +318,7 @@ def build_home(db: Database, sched, agenda: AgendaCache, now: datetime, notes=No
                 week=week, nudge=dashboard.pick_nudge(now, score, rings, focus, left_today),
                 seen=dashboard.carousel(unread_items, recent_notes, now), unread=feed.unread(db, now),
                 news=list(news() if callable(news) else news or []),
-                review=review(now) if callable(review) else None)
+                review=coach_review.build(db, now.astimezone(sched.tz), lambda pid: _color(colors, pid), focus))
 
 
 PRIORITY_TILES = 5

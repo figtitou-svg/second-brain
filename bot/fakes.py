@@ -167,6 +167,18 @@ class FakeCoach:
         return f"Reporté : {task_id} ({when})"
 
 
+    def review_pick(self, task_id: str) -> str:
+        self.calls.append(("review_pick", task_id))
+        return f"⭐ {task_id}"
+
+    def review_done(self) -> str:
+        self.calls.append(("review_done",))
+        return "🌙 Revue faite."
+
+    def move_item(self, ref: str, start: str, end: str | None) -> str:
+        self.calls.append(("move_item", ref, start, end))
+        return f"↔ {ref} {start}"
+
     def replan_all(self) -> str:
         self.calls.append(("replan_all",))
         return "Planning refait"

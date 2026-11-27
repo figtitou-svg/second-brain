@@ -65,15 +65,14 @@ def _tr(cb: str) -> str:
 
 
 def web_deps(service: BotService, db: Database, sched: CoachScheduler, hl: health.Health,
-             errors: web_system.ErrorLog, bus: web_live.Bus | None = None, news=None,
-             review=None) -> web_server.Deps:
+             errors: web_system.ErrorLog, bus: web_live.Bus | None = None, news=None) -> web_server.Deps:
     """Ce que lit la page web : le même service, la même base et le même planificateur que le bot."""
     agenda = web_data.AgendaCache(sched.calendar.agenda)
     notes = web_data.MemoryNotes()
     return web_server.Deps(
         svc=service,
         home=lambda: web_data.build_home(db, sched, agenda, sched.now(), notes=notes,
-                                         news=news.get if news is not None else None, review=review),
+                                         news=news.get if news is not None else None),
         machine=web_system.machine,
         errors=errors,
         components=hl.snapshot,
@@ -154,6 +153,7 @@ def main() -> None:
     store.configure_rdv(functools.partial(router.complete, prefer_fallback=True, timeout=40),
                         functools.partial(router.read_image, timeout=60))
     add("stakes", lambda: log.info("enjeu : %d tâche(s) notée(s)", store.rate_stakes()), 30)
+    add("review", lambda: store.review_ping(notify, shorten.site_url()), 15)   # 21 h : la revue du soir
     news = web_news.NewsCache()                                     # actus de l'accueil (flux RSS publics)
     if news.feeds:
         add("news", lambda: log.info("actus : %d titre(s)", news.refresh()), 60)
