@@ -341,6 +341,23 @@ def create_app(deps: Deps, password: str, secret: str, clock: Callable[[], float
         changed()
         return page("_exchange.html", request, ex=actions.Exchange(time.time(), "", [Reply(text)]))
 
+    async def mark_read(request: web.Request) -> web.Response:
+        """Fil « À voir » : `ids` (« 3,5,8 ») lus, ou tous si `all=1`. Réponse vide (204)."""
+        form = await request.post()
+        if deps.views is None:
+            raise web.HTTPServiceUnavailable()
+        if form.get("all") == "1":
+            ids = None
+        else:
+            ids = [int(x) for x in str(form.get("ids", "")).split(",") if x.strip().isdigit()][:500]
+        try:
+            await blocking(deps.views.mark_read, ids)
+        except Exception:  # noqa: BLE001
+            log.exception("fil À voir : marquage impossible")
+            raise web.HTTPInternalServerError()
+        badge_cache.invalidate()
+        return web.Response(status=204)
+
     async def events(request: web.Request) -> web.StreamResponse:
         if bus is None:
             raise web.HTTPNotFound()
@@ -410,6 +427,7 @@ def create_app(deps: Deps, password: str, secret: str, clock: Callable[[], float
         "a-trier": organisation("a-trier", "a_trier", "a_trier"),
         "suggestions": organisation("suggestions", "suggestions", "suggestions"),
         "notifications": organisation("notifications", "groups", "notifications"),
+        "a-voir": organisation("a-voir", "feed", "a_voir", lambda request: (request.query.get("filtre"),)),
         "infos": organisation("infos", "infos", "infos", lambda request: (request.query.get("n"),)),
         # requête nettoyée ici (≤ 200 caractères, espaces normalisés) : c'est elle que reprend data-refresh
         "notes": organisation("notes", "notes", "notes", lambda request: (clean_query(request.query.get("q", "")),)),
@@ -464,6 +482,7 @@ def create_app(deps: Deps, password: str, secret: str, clock: Callable[[], float
         web.get("/fragment/discussion", protected(discussion_fragment)),
         web.post("/say", protected(say)), web.post("/click", protected(click)),
         web.post("/taches/{id}/modifier", protected(edit_task)),
+        web.post("/a-voir/lu", protected(mark_read)),
         web.get("/events", protected(events)), web.get("/fragment/message/{id}", protected(message_fragment)),
         *[route for name, (full, fragment) in pages.items()
           for route in (web.get(f"/{name}", protected(full)), web.get(f"/fragment/{name}", protected(fragment)))],

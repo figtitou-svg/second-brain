@@ -1,0 +1,33 @@
+{# Fil « À voir » : un message du bot par carte (type, titre, heure, point « non lu ») ; le texte complet et ses
+   boutons s'ouvrent au toucher (ce qui le marque lu). Glisser vers la droite : lu. Texte filtré par tg. #}
+<div class="feed-head">
+  <div class="switch" role="group" aria-label="Filtre">
+    <a href="/a-voir?filtre=nonlus"{% if feed.filtre == "nonlus" %} aria-current="true"{% endif %}>Non lus{% if feed.unread %} · {{ feed.unread }}{% endif %}</a>
+    <a href="/a-voir?filtre=tout"{% if feed.filtre == "tout" %} aria-current="true"{% endif %}>Tout</a>
+  </div>
+  {% if feed.unread %}<button type="button" class="pill" data-read-all>✓ Tout marquer lu</button>{% endif %}
+</div>
+{% if feed["items"] %}
+<ol class="feed">
+  {% for i in feed["items"] %}
+  {% set flat = i.buttons|sum(start=[]) %}
+  <li class="feedcard k-{{ i.kind }}{% if not i.read %} unread{% endif %}" data-feed="{{ i.id }}"{% if not i.read %} data-swipe data-swipe-done="read:{{ i.id }}" data-swipe-yes="✓ Lu" data-swipe-yes-go="✓ Relâche : lu"{% endif %}>
+    <details>
+      <summary>
+        <span class="ficon" aria-hidden="true">{{ i.icon }}</span>
+        <span class="ftitle">{{ i.title }}</span>
+        <time class="ftime muted" datetime="{{ i.at.isoformat() }}">{{ i.at|hm }}{% if not i.delivered %} · ⚠ non reçu{% endif %}</time>
+        {% if not i.read %}<i class="fdot" role="img" aria-label="non lu"></i>{% endif %}
+      </summary>
+      <div class="fbody">
+        <p class="muted fmeta">{{ i.label }} · {{ i.when }}</p>
+        <div class="ntext">{{ i.text|tg }}</div>
+        {% if flat %}<div class="row-actions">{% for label, cb in flat[:6] %}<button type="button" data-cb="{{ cb }}">{{ label }}</button>{% endfor %}</div>{% endif %}
+      </div>
+    </details>
+  </li>
+  {% endfor %}
+</ol>
+{% else %}
+<p class="muted empty-state">{% if feed.filtre == "nonlus" %}Tout est lu. 👌 <a href="/a-voir?filtre=tout">Voir tous les messages</a>{% else %}Aucun message ces 30 derniers jours.{% endif %}</p>
+{% endif %}

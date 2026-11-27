@@ -413,6 +413,10 @@
     s.li.style.transform = `translateX(${s.dx > 0 ? "" : "-"}110%)`;
     s.li.style.opacity = "0";
     s.li.setAttribute("aria-busy", "true");
+    if (data.startsWith("read:")) {                    // fil « À voir » : glisser = lu
+      markRead([data.slice(5)]).then((ok) => { if (!ok) swipeReset(s); else { s.bg.remove(); refresh(true); } });
+      return;
+    }
     (async () => {
       const html = await post("/click", {data});
       if (html === null) { swipeReset(s); return; }       // échec : la carte revient, rien n'a été enregistré
@@ -466,6 +470,38 @@
   document.addEventListener("click", (ev) => {      // un glissement ne doit pas ouvrir la tâche
     if (Date.now() < swipeClick) { ev.preventDefault(); ev.stopPropagation(); swipeClick = 0; }
   }, true);
+
+  // --- fil « À voir » : ouvrir une carte (ou la glisser) la marque lue ; pastilles mises à jour sur place -------
+  function bumpBadges(by) {
+    for (const b of document.querySelectorAll('a[href="/a-voir"] .badge, [data-unread]')) {
+      const n = Math.max(0, (parseInt(b.textContent, 10) || 0) - by);
+      if (n) b.textContent = String(n); else b.remove();
+    }
+  }
+  async function markRead(ids) {
+    const all = ids === null;
+    const r = await post("/a-voir/lu", all ? {all: "1"} : {ids: ids.join(",")});
+    if (r === null) return false;
+    const cards = all ? [...document.querySelectorAll("li.feedcard.unread, .vcard.unread")]
+      : ids.flatMap((id) => [...document.querySelectorAll(`[data-feed="${id}"].unread`)]);
+    for (const c of cards) { c.classList.remove("unread"); c.querySelector(".fdot")?.remove(); delete c.dataset.swipe; }
+    bumpBadges(all ? 9999 : ids.length);
+    return true;
+  }
+  document.addEventListener("toggle", (ev) => {
+    const d = ev.target;
+    if (!(d instanceof HTMLDetailsElement) || !d.open) return;
+    const card = d.closest("li.feedcard.unread");
+    if (card) markRead([card.dataset.feed]);
+  }, true);
+  document.addEventListener("click", async (ev) => {
+    const all = ev.target.closest("[data-read-all]");
+    if (!all) return;
+    ev.preventDefault();
+    lock(all, true);
+    if (await markRead(null)) { await refresh(true); }
+    lock(all, false);
+  });
 
   // Reporter à un jour choisi : le bouton prend la date du calendrier
   document.addEventListener("input", (ev) => {

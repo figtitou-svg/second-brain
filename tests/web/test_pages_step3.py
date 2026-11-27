@@ -13,7 +13,7 @@ from tests.web.test_pages import NOW, make
 from tests.web.test_server import csrf_of, login, run
 from web import data
 
-NEW = ["/a-trier", "/suggestions", "/notifications", "/notes"]
+NEW = ["/a-trier", "/suggestions", "/a-voir", "/notes"]
 
 
 def test_new_pages_require_login_and_render_on_empty_db():
@@ -46,10 +46,10 @@ def test_menu_has_no_soon_entries_left_and_new_links():
             assert f'href="{href}"' in page, href
         assert "bientôt" not in page and 'aria-current="page"' in page
         assert re.findall(r'href="([^"]+)"[^>]*aria-current="page"', page) == ["/a-trier"]
-        bottom = page.split('class="bottom"')[1]                     # barre basse inchangée
-        assert re.findall(r'href="([^"]+)"', bottom) == ["/", "/agenda", "/taches", "/discussion"]
+        bottom = page.split('class="bottom"')[1]                     # barre basse : « À voir » remplace la Discussion
+        assert re.findall(r'href="([^"]+)"', bottom) == ["/", "/agenda", "/taches", "/a-voir"]
         notif = await (await c.get("/notifications")).text()
-        assert re.findall(r'href="([^"]+)"[^>]*aria-current="page"', notif) == ["/notifications"]
+        assert re.findall(r'href="([^"]+)"[^>]*aria-current="page"', notif) == []   # ancien journal, hors menu
     run(app, scenario)
 
 

@@ -257,10 +257,10 @@ def test_menu_lists_all_sections_as_links():
         await login(c)
         page = await (await c.get("/")).text()
         for name in ("Accueil", "Agenda", "Focus", "Tâches", "Projets", "Récap semaine", "À trier", "Suggestions",
-                     "Notifications", "Discussion", "Notes et documents", "Système"):
+                     "À voir", "Discussion", "Notes et documents", "Système"):
             assert name in page, name
         assert page.count("bientôt") == 0          # étape 3 : plus aucune entrée « bientôt »
-        for href in ("/discussion", "/systeme", "/a-trier", "/suggestions", "/notifications", "/notes"):
+        for href in ("/discussion", "/systeme", "/a-trier", "/suggestions", "/a-voir", "/notes"):
             assert f'href="{href}"' in page, href
     run(app, scenario)
 

@@ -36,7 +36,8 @@ CREATE TABLE IF NOT EXISTS blocks (
   start TEXT NOT NULL,
   end TEXT NOT NULL,
   outcome TEXT CHECK (outcome IN ('done','not_finished','rescheduled','missed')),
-  style TEXT
+  style TEXT,
+  pinned INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS deadline_markers (
   task_id TEXT PRIMARY KEY,
@@ -69,7 +70,8 @@ CREATE TABLE IF NOT EXISTS notifications_log (
   sent_at TEXT NOT NULL,
   text TEXT NOT NULL,
   buttons TEXT NOT NULL,
-  delivered INTEGER NOT NULL
+  delivered INTEGER NOT NULL,
+  read INTEGER NOT NULL DEFAULT 1
 );
 CREATE TABLE IF NOT EXISTS subject_weights (
   subject TEXT PRIMARY KEY,
@@ -169,6 +171,7 @@ class LoggedNotification:
     text: str
     buttons: list[list[tuple[str, str]]]
     delivered: bool
+    read: bool = True
 
 
 def _utc(d: datetime) -> str:
@@ -197,7 +200,11 @@ class Database:
                     "ALTER TABLE infos ADD COLUMN category TEXT NOT NULL DEFAULT 'perso'",
                     "ALTER TABLE infos ADD COLUMN importance INTEGER NOT NULL DEFAULT 1",
                     "ALTER TABLE infos ADD COLUMN sender TEXT",
-                    "ALTER TABLE infos ADD COLUMN dismissed INTEGER NOT NULL DEFAULT 0"):
+                    "ALTER TABLE infos ADD COLUMN dismissed INTEGER NOT NULL DEFAULT 0",
+                    # fil « À voir » du site : message lu ou non (les anciens : réputés lus)
+                    "ALTER TABLE notifications_log ADD COLUMN read INTEGER NOT NULL DEFAULT 1",
+                    # bloc déplacé à la main dans l'agenda : le bot ne le bouge plus de lui-même
+                    "ALTER TABLE blocks ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0"):
             try:
                 self._conn.execute(ddl)
             except sqlite3.OperationalError:  # colonne déjà présente
@@ -385,15 +392,16 @@ class Database:
     # --- blocks ------------------------------------------------------------
     def add_block(self, b: Block) -> None:
         self._exec(
-            "INSERT INTO blocks (id,task_id,calendar_event_id,start,end,outcome,style) VALUES (?,?,?,?,?,?,?)",
-            (b.id, b.task_id, b.calendar_event_id, b.start.isoformat(), b.end.isoformat(), b.outcome, b.style),
+            "INSERT INTO blocks (id,task_id,calendar_event_id,start,end,outcome,style,pinned) VALUES (?,?,?,?,?,?,?,?)",
+            (b.id, b.task_id, b.calendar_event_id, b.start.isoformat(), b.end.isoformat(), b.outcome, b.style,
+             int(b.pinned)),
         )
 
     @staticmethod
     def _block(r: sqlite3.Row) -> Block:
         return Block(id=r["id"], task_id=r["task_id"], calendar_event_id=r["calendar_event_id"],
                      start=datetime.fromisoformat(r["start"]), end=datetime.fromisoformat(r["end"]),
-                     outcome=r["outcome"], style=r["style"])
+                     outcome=r["outcome"], style=r["style"], pinned=bool(r["pinned"]))
 
     def get_block(self, block_id: str) -> Block | None:
         rows = self._query("SELECT * FROM blocks WHERE id=?", (block_id,))
@@ -482,16 +490,33 @@ class Database:
 
     # --- journal des messages envoyés par le bot ----------------------------------
     def log_notification(self, text: str, buttons: list, delivered: bool, at: datetime) -> int:
-        cur = self._exec("INSERT INTO notifications_log (sent_at,text,buttons,delivered) VALUES (?,?,?,?)",
+        cur = self._exec("INSERT INTO notifications_log (sent_at,text,buttons,delivered,read) VALUES (?,?,?,?,0)",
                          (_utc(at), text, json.dumps(buttons, ensure_ascii=False), int(bool(delivered))))
         return int(cur.lastrowid)
+
+    def mark_notifications_read(self, ids: list[int] | None = None) -> int:
+        """Messages lus dans le fil « À voir » : ceux donnés, ou tous (ids=None)."""
+        if ids is None:
+            return self._exec("UPDATE notifications_log SET read=1 WHERE read=0").rowcount
+        ids = [int(i) for i in ids][:500]
+        if not ids:
+            return 0
+        marks = ",".join("?" * len(ids))
+        return self._exec(f"UPDATE notifications_log SET read=1 WHERE read=0 AND id IN ({marks})", tuple(ids)).rowcount
+
+    def unread_notifications(self, since: datetime | None = None) -> int:
+        if since is None:
+            return int(self._query("SELECT COUNT(*) FROM notifications_log WHERE read=0")[0][0])
+        return int(self._query("SELECT COUNT(*) FROM notifications_log WHERE read=0 AND sent_at >= ?",
+                               (_utc(since),))[0][0])
 
     def list_notifications(self, limit: int = 200, since: datetime | None = None) -> list[LoggedNotification]:
         rows = (self._query("SELECT * FROM notifications_log WHERE sent_at >= ? ORDER BY sent_at DESC, id DESC LIMIT ?",
                             (_utc(since), limit)) if since else
                 self._query("SELECT * FROM notifications_log ORDER BY sent_at DESC, id DESC LIMIT ?", (limit,)))
         return [LoggedNotification(r["id"], datetime.fromisoformat(r["sent_at"]), r["text"],
-                                   [[(a, b) for a, b in row] for row in json.loads(r["buttons"])], bool(r["delivered"]))
+                                   [[(a, b) for a, b in row] for row in json.loads(r["buttons"])], bool(r["delivered"]),
+                                   bool(r["read"]))
                 for r in rows]
 
     def purge_notifications(self, older_than: datetime) -> int:
@@ -503,6 +528,11 @@ class Database:
     # --- importance (focus du jour) ---------------------------------------------
     def set_task_boost(self, task_id: str, boost: int) -> None:
         self._exec("UPDATE tasks SET boost=? WHERE id=?", (boost, task_id))
+
+    def set_block_times(self, block_id: str, start: datetime, end: datetime, pinned: bool = True) -> None:
+        """Créneau déplacé à la main (agenda du site) : nouvelles heures, et épinglé."""
+        self._exec("UPDATE blocks SET start=?, end=?, pinned=? WHERE id=?",
+                   (start.isoformat(), end.isoformat(), int(pinned), block_id))
 
     def set_block_style(self, block_id: str, style: str | None) -> None:
         self._exec("UPDATE blocks SET style=? WHERE id=?", (style, block_id))

@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block title %}À voir · Second Brain{% endblock %}
+{% block main %}
+<h1>À voir</h1>
+<section id="a-voir" data-refresh="/fragment/a-voir?filtre={{ feed.filtre }}">{% include "_a-voir_body.html" %}</section>
+{% endblock %}

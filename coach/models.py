@@ -83,6 +83,7 @@ class Block(BaseModel):
     end: datetime
     outcome: Outcome | None = None
     style: str | None = None  # dernier style appliqué dans l'agenda : focus | haut | moyen | faible
+    pinned: bool = False      # déplacé à la main dans l'agenda : le bot ne le bouge plus
 
     @model_validator(mode="after")
     def _check_order(self) -> "Block":

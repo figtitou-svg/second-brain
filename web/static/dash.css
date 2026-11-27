@@ -1,0 +1,28 @@
+/* web/static/dash.css — tableau de bord, fil « À voir », agenda en grille, bouton « + », transitions.
+   Chargée après theme.css. */
+
+/* --- transitions entre pages (sans effet si le navigateur ne les gère pas) ----------------------------------- */
+@view-transition{navigation:auto}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.18s}
+@media (prefers-reduced-motion:reduce){::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}
+
+/* --- fil « À voir » ------------------------------------------------------------------------------------------- */
+.feed-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:12px}
+.feed{list-style:none;padding:0;margin:12px 0 0;display:flex;flex-direction:column;gap:8px}
+.feedcard{position:relative;background:var(--glass,var(--card));border-radius:14px;box-shadow:inset 0 0 0 1px var(--glass-line,var(--line));
+  touch-action:pan-y}
+.feedcard summary{display:flex;align-items:center;gap:10px;min-height:52px;padding:6px 12px;cursor:pointer;list-style:none}
+.feedcard summary::-webkit-details-marker{display:none}
+.feedcard .ficon{flex:none;width:26px;text-align:center;font-size:18px}
+.feedcard .ftitle{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)}
+.feedcard.unread .ftitle{color:var(--text);font-weight:600}
+.feedcard details[open] .ftitle{white-space:normal}
+.feedcard .ftime{flex:none;font-size:12px;font-variant-numeric:tabular-nums}
+.fdot{flex:none;width:9px;height:9px;border-radius:50%;background:var(--accent)}
+.fbody{padding:0 12px 12px 48px;display:flex;flex-direction:column;gap:8px;min-width:0;overflow-wrap:anywhere}
+.fbody>*{margin:0}.fmeta{font-size:12px}
+.feedcard.k-alerte{box-shadow:inset 3px 0 0 var(--alert),inset 0 0 0 1px var(--glass-line,var(--line))}
+.bottom{position:fixed}
+.bottom a{position:relative}
+.bottom .badge{position:absolute;top:4px;left:calc(50% + 6px);min-width:18px;height:18px;padding:0 5px;border-radius:9px;
+  font-size:11px;line-height:18px;font-weight:700;text-align:center;background:var(--alert);color:#fff}

@@ -16,6 +16,7 @@ from coach import agenda_rules, courses, fmt, priorities, work_quota
 from coach import project_service, project_watch, projects
 from coach.db import Database
 from coach.models import Suggestion, Task
+from web import feed
 
 log = logging.getLogger("web.data")
 
@@ -996,6 +997,17 @@ class Views:
     def suggestions(self) -> dict:
         return suggestions_view(self.db)
 
+    def a_voir(self, filtre: str | None = "nonlus") -> dict:
+        """Fil « À voir » : non lus (par défaut) ou tout ; s'il n'y a rien de non lu, tout."""
+        now = self.now()
+        unread = feed.unread(self.db, now)
+        filtre = filtre if filtre in ("nonlus", "tout") else ("nonlus" if unread else "tout")
+        return {"items": feed.items(self.db, self.sched.tz, now, unread_only=filtre == "nonlus"),
+                "unread": unread, "filtre": filtre}
+
+    def mark_read(self, ids: list[int] | None) -> int:
+        return self.db.mark_notifications_read(ids)
+
     def notifications(self, limit: int = 200) -> list["DayGroup"]:
         return notification_groups(self.db, self.sched.tz, limit, self.now() - timedelta(days=30))
 
@@ -1031,6 +1043,7 @@ class Views:
                     "suggestions": self.suggestions()["total"],
                     "taches": len(self.db.list_tasks("pending", "scheduled")),
                     "infos": self.db.unseen_infos(),
+                    "a_voir": feed.unread(self.db, now),
                     "projets_alerte": any(c.alert for c in project_cards(self.db, now))}
         except Exception:  # noqa: BLE001
             log.warning("pastilles du menu illisibles", exc_info=True)
