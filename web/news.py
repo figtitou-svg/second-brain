@@ -199,7 +199,7 @@ class NewsCache:
         failed = []
         for name, url in self.feeds:
             try:
-                items = parse(self.fetcher(url))
+                items = parse(self.fetcher(url), BRIEF_TITLES)   # le résumé du jour lit jusqu'à 10 titres
             except Exception as exc:  # noqa: BLE001 - réseau, XML invalide : la source garde ses titres
                 log.warning("actus %s illisibles : %s", name, exc)
                 failed.append(name)

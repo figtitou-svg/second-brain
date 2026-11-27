@@ -37,7 +37,7 @@ def test_cache_keeps_old_titles_when_a_source_fails():
         return RSS if url == "a" else ATOM
     c = news.NewsCache([("Tech", "a"), ("Monde", "b")], fetcher, clock=lambda: NOW)
     assert c.get() == []
-    assert c.refresh() == 4
+    assert c.refresh() == 5                    # tous les titres lisibles (jusqu'à 10 par flux) pour le résumé
     c.refresh()
     feeds = c.get()
     assert [f.name for f in feeds] == ["Tech", "Monde"] and feeds[1].items[0].title == "Alerte"
@@ -68,7 +68,7 @@ def test_daily_brief_is_written_once_and_survives_restart(tmp_path):
     morning = datetime(2026, 11, 27, 5, tzinfo=timezone.utc)
     assert not c.update_brief(llm, morning) and prompts == []                 # avant 6 h : rien
     assert c.update_brief(llm, NOW)
-    assert "Un titre" in prompts[0] and "[Monde]" in prompts[0]
+    assert "Un titre" in prompts[0] and "Quatre" in prompts[0] and "[Monde]" in prompts[0]
     b = c.brief("2026-11-27")
     assert b.lines == ["🔐 Une faille corrigée.", "🌍 Accord européen sur la défense.", "🤖 Un processeur RISC-V."]
     assert not c.update_brief(llm, NOW) and len(prompts) == 1                # une fois par jour
