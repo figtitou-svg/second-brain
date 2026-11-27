@@ -560,7 +560,7 @@ def test_no_inline_handlers_or_scripts_in_rendered_pages():
             text = await (await c.get(url)).text()
             assert "onclick=" not in text.lower(), url
             assert not re.search(r"<[a-z][^>]*\son[a-z]+\s*=", text, re.I), url
-            assert re.findall(r"<script[^>]*>", text) == ['<script src="/static/app.js" defer>'], url
+            assert re.findall(r"<script[^>]*>", text) == ['<script src="/static/app.js" defer>', '<script src="/static/dash.js" defer>'], url
     run(app, scenario)
 
 

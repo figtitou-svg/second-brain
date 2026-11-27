@@ -70,6 +70,8 @@
   <a href="/a-voir"{% if path == "/a-voir" %} aria-current="page"{% endif %}><span aria-hidden="true">👀</span>À voir{% if nv is number and nv > 0 %}<b class="badge" aria-hidden="true">{{ nv }}</b><span class="sr-only">({{ nv }} non lu{{ "s" if nv > 1 }})</span>{% endif %}</a>
 </nav>
 {% endif %}
+{% if csrf %}<button class="fab" type="button" aria-label="+ Ajouter une note, une tâche ou un rendez-vous" data-fab>+</button>{% endif %}
 <script src="/static/app.js" defer></script>
+<script src="/static/dash.js" defer></script>
 </body>
 </html>

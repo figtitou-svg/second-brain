@@ -34,7 +34,7 @@
     <span class="gcorner" aria-hidden="true"></span>
     {% for d in days %}{% set is_today = d.day == agenda.today %}
     <div class="gday{% if is_today %} today{% endif %}">
-      <a href="/agenda?vue=jour&amp;jour={{ d.day.isoformat() }}"{% if is_today %} aria-current="date"{% endif %}>{{ d.day|fr_day_short }}</a>
+      <a href="/agenda?vue=jour&amp;jour={{ d.day.isoformat() }}"{% if is_today %} aria-current="date"{% endif %} aria-label="{{ d.day|fr_day }}"><small>{{ (d.day|fr_day_short).split(" ")[0] }}</small> <b>{{ d.day.day }}</b></a>
       <span class="gload{% if d.load >= 75 %} full{% elif d.load >= 45 %} mid{% endif %}" role="img" aria-label="{{ d.load }} % occupé"><i style="width: {{ d.load }}%"></i></span>
       {% if d.dues %}<ul class="gdues">{% for du in d.dues %}<li class="chip due" style="--c: {{ du.color }}" role="button" tabindex="0" data-sheet data-title="{{ du.title }}" data-when="{{ du.at|fr_day_short }} · échéance {{ du.at|hm(tz) }}" data-type="Échéance" data-kind="due" data-task="{{ du.task_id }}">⚑ {{ du.title }}</li>{% endfor %}</ul>{% endif %}
     </div>
@@ -58,7 +58,7 @@
            data-type="{{ 'Tâche planifiée' if it.kind == 'block' else it.title|agenda_label }}" data-kind="{{ it.kind }}" data-block="{{ it.block_id or '' }}" data-task="{{ it.task_id or '' }}"
            data-hide="{{ it.title if it.kind == 'course' and not agenda_recurring(it.title) else '' }}" data-hideone="{{ it.hide_key or '' }}" data-event="{{ it.event_id or '' }}"{% if it.from_mail %} data-mail="1"{% endif %}
            {% if it.move %}data-move="{{ it.move }}" data-start="{{ it.start.astimezone(tz).isoformat() }}" data-end="{{ it.end.astimezone(tz).isoformat() }}"{% endif %}>
-        <span class="time">{{ it.start|hm(tz) }}{% if not it.move %} 🔒{% endif %}</span> <span class="name">{{ it.title }}</span>
+        <span class="time">{{ it.start|hm(tz) }}{% if not it.move %}<span class="lk"> 🔒</span>{% endif %}</span> <span class="name">{{ it.title }}</span>
         {% if it.move %}<span class="grip" aria-hidden="true"></span>{% endif %}
       </div>
       {% endfor %}

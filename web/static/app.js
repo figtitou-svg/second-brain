@@ -758,4 +758,7 @@
     }, {passive: true});
   }
   if (document.visibilityState !== "hidden") live();
+  // pour dash.js (agenda au doigt, bouton « + », tirer pour rafraîchir) : les mêmes envois et le même bandeau
+  const holdToast = (ms) => { clearTimeout(show.t); show.t = setTimeout(() => hideToast(false), ms); };
+  window.SB = {post, show, refresh, markRead, hideToast, holdToast};
 })();
