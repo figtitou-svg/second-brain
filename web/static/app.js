@@ -157,7 +157,7 @@
     try { const v = localStorage.getItem(FOLD + key); return v === null ? null : v === "1"; } catch (e) { return null; }
   }
   function restoreFolds(root) {
-    for (const d of root.querySelectorAll("details.tgroup[data-gkey]")) {
+    for (const d of root.querySelectorAll("details.tgroup[data-gkey], details.fold[data-gkey]")) {
       const v = storedFold(d.dataset.gkey);
       if (v !== null && d.open !== v) d.open = v;
     }
@@ -165,7 +165,7 @@
   // l'événement toggle ne remonte pas : écoute en capture
   document.addEventListener("toggle", (ev) => {
     const d = ev.target;
-    if (!(d instanceof HTMLDetailsElement) || !d.matches("details.tgroup[data-gkey]") || filtering) return;
+    if (!(d instanceof HTMLDetailsElement) || !d.matches("details.tgroup[data-gkey], details.fold[data-gkey]") || filtering) return;
     try { localStorage.setItem(FOLD + d.dataset.gkey, d.open ? "1" : "0"); } catch (e) { /* retenu pour cette page seulement */ }
   }, true);
   restoreFolds(document);

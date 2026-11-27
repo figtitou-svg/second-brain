@@ -23,7 +23,7 @@ from markupsafe import Markup   # dépendance de Jinja2
 
 from bot.handlers import COMMANDS, BotService, Reply
 from coach import agenda_rules, fmt
-from web import actions
+from web import actions, dashboard
 from web.data import clean_query
 
 log = logging.getLogger("web.server")
@@ -275,6 +275,13 @@ def create_app(deps: Deps, password: str, secret: str, clock: Callable[[], float
             log.exception("section web %s illisible", key)
             return error_page(request) if full_page else error_fragment(request)
 
+    def home_alerts() -> list:
+        try:
+            return dashboard.alerts(deps.components())
+        except Exception:  # noqa: BLE001 - la santé illisible n'empêche pas l'accueil
+            log.warning("accueil : état des composants illisible", exc_info=True)
+            return []
+
     async def home(request: web.Request) -> web.Response:
         try:
             value = await blocking(deps.home)
@@ -282,13 +289,18 @@ def create_app(deps: Deps, password: str, secret: str, clock: Callable[[], float
             log.exception("accueil web illisible")
             value = None
         try:
-            return page("home.html", request, home=value)
+            return page("home.html", request, home=value, alerts=home_alerts())
         except Exception:  # noqa: BLE001 - données inattendues : la page reste servie, sans l'accueil
             log.exception("accueil web : rendu impossible")
-            return page("home.html", request, home=None)
+            return page("home.html", request, home=None, alerts=[])
 
     async def home_fragment(request: web.Request) -> web.Response:
-        return await section(request, "_home_body.html", deps.home, "home")
+        try:
+            value = await blocking(deps.home)
+            return page("_home_body.html", request, home=value, alerts=home_alerts())
+        except Exception:  # noqa: BLE001
+            log.exception("section web home illisible")
+            return error_fragment(request)
 
     async def discussion_page(request: web.Request) -> web.Response:
         return page("discussion.html", request, exchanges=discussion.items(), commands=COMMANDS)

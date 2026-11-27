@@ -7,7 +7,7 @@ import hashlib
 import logging
 import threading
 import time
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 from typing import Callable
 
@@ -16,7 +16,7 @@ from coach import agenda_rules, courses, fmt, priorities, work_quota
 from coach import project_service, project_watch, projects
 from coach.db import Database
 from coach.models import Suggestion, Task
-from web import feed
+from web import dashboard, feed
 
 log = logging.getLogger("web.data")
 
@@ -180,6 +180,12 @@ class Home:
     rings: list[Ring]
     counters: Counters
     score: "Streak | None" = None
+    week: list = field(default_factory=list)          # dashboard.DayLoad : 7 jours à partir d'aujourd'hui
+    nudge: object = None                              # dashboard.Nudge : le rappel à l'ordre du moment
+    seen: list = field(default_factory=list)          # dashboard.VCard : carrousel « À voir »
+    unread: int = 0
+    news: list = field(default_factory=list)          # news.Feed : actus (tech, monde)
+    review: object = None                             # review.Review : revue du soir (après 21 h)
 
 
 def day_window(sched, now: datetime) -> tuple[datetime, datetime]:
@@ -201,7 +207,34 @@ def _segment(kind: str, title: str, color: str, s: datetime, e: datetime, ws: da
     return Segment(kind, title, color, s, e, round(left, 2), round(_pct(e2, ws, we) - left, 2))
 
 
-def build_home(db: Database, sched, agenda: AgendaCache, now: datetime) -> Home:
+def busy_spans(db: Database, sched, agenda: AgendaCache, ws: datetime, we: datetime,
+               tasks: dict | None = None) -> list[tuple[datetime, datetime]]:
+    """Ce qui occupe la plage [ws, we[ : blocs ouverts (et heures de job), rendez-vous ajoutés, cours visibles."""
+    tasks = tasks if tasks is not None else {t.id: t for t in db.list_tasks()}
+    out = []
+    for b in db.list_blocks():
+        t = tasks.get(b.task_id)
+        if t is None or b.end <= ws or b.start >= we:
+            continue
+        if work_quota.is_quota(t) or (b.outcome is None and t.status not in ("done", "dropped")):
+            out.append((b.start, b.end))
+    out += [(e.start, e.end) for e in db.list_events("added") if e.end > ws and e.start < we]
+    out += [(s, e) for s, e, title in agenda.get(ws, we) if not agenda_rules.is_hidden(title, s)]
+    return out
+
+
+def week_loads(db: Database, sched, agenda: AgendaCache, now: datetime, tasks: dict, days: int = 7) -> list:
+    today = now.astimezone(sched.tz).date()
+    out = []
+    for i in range(days):
+        d = today + timedelta(days=i)
+        ws, we = _window(sched, d)
+        out.append(dashboard.day_load(d, today, (ws, we), busy_spans(db, sched, agenda, ws, we, tasks)))
+    return out
+
+
+def build_home(db: Database, sched, agenda: AgendaCache, now: datetime, notes=None, news=None,
+               review=None) -> Home:
     ws, we = day_window(sched, now)
     tasks = {t.id: t for t in db.list_tasks()}
     colors = project_colors(db)
@@ -267,8 +300,25 @@ def build_home(db: Database, sched, agenda: AgendaCache, now: datetime) -> Home:
 
     open_tasks = [t for t in tasks.values() if t.status in projects.OPEN and not work_quota.is_quota(t)]
     overdue = sum(1 for t in open_tasks if t.due is not None and t.due < now)
+    score = streak_of(db, sched, now, colors)
+    left_today = sum(1 for b in upcoming if not work_quota.is_quota(tasks[b.task_id]))
+    unread_items = feed.items(db, sched.tz, now, limit=40, unread_only=True)
+    try:
+        recent_notes = notes.recent(10) if notes is not None else []
+    except Exception:  # noqa: BLE001 - la mémoire en panne n'empêche pas l'accueil
+        log.warning("accueil : notes récentes illisibles", exc_info=True)
+        recent_notes = []
+    try:
+        week = week_loads(db, sched, agenda, now, tasks)
+    except Exception:  # noqa: BLE001
+        log.warning("accueil : charge de la semaine illisible", exc_info=True)
+        week = []
     return Home(now, ws, we, round(_pct(now, ws, we), 2), now_card, segments, focus, rings,
-                Counters(len(open_tasks), overdue, suggestions), streak_of(db, sched, now, colors))
+                Counters(len(open_tasks), overdue, suggestions), score,
+                week=week, nudge=dashboard.pick_nudge(now, score, rings, focus, left_today),
+                seen=dashboard.carousel(unread_items, recent_notes, now), unread=feed.unread(db, now),
+                news=list(news() if callable(news) else news or []),
+                review=review(now) if callable(review) else None)
 
 
 PRIORITY_TILES = 5

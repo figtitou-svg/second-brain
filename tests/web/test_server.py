@@ -282,7 +282,7 @@ def test_home_shows_now_ring_with_block_buttons():
         page = await (await c.get("/")).text()
         assert "Entraîner le modèle" in page and ">52<" in page   # <text … data-countdown>52</text>
         assert f'data-cb="ok:{b.id}"' in page and f'data-cb="rep:{b.id}"' in page
-        assert f'data-cb="pjv:{p.id}"' in page
+        assert f'href="/projets/{p.id}"' in page                 # le cercle ouvre la page du projet
         assert data.project_colors(db)[p.id] in page
         frag = await (await c.get("/fragment/home")).text()
         assert ">52<" in frag and "<nav" not in frag            # le fragment ne contient que le corps
@@ -341,8 +341,8 @@ def test_zero_progress_ring_draws_no_arc():
     async def scenario(c):
         await login(c)
         page = await (await c.get("/")).text()
-        zero = page.split('data-cb="pjv:p0"')[1].split("</button>")[0]
-        third = page.split('data-cb="pjv:p3"')[1].split("</button>")[0]
+        zero = page.split('href="/projets/p0"')[1].split("</a>")[0]
+        third = page.split('href="/projets/p3"')[1].split("</a>")[0]
         assert 'class="arc"' not in zero and 'class="arc"' in third and 'stroke-dashoffset="67"' in third
     run(app, scenario)
 

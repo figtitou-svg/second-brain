@@ -67,14 +67,15 @@ def web_deps(service: BotService, db: Database, sched: CoachScheduler, hl: healt
              errors: web_system.ErrorLog, bus: web_live.Bus | None = None) -> web_server.Deps:
     """Ce que lit la page web : le même service, la même base et le même planificateur que le bot."""
     agenda = web_data.AgendaCache(sched.calendar.agenda)
+    notes = web_data.MemoryNotes()
     return web_server.Deps(
         svc=service,
-        home=lambda: web_data.build_home(db, sched, agenda, sched.now()),
+        home=lambda: web_data.build_home(db, sched, agenda, sched.now(), notes=notes),
         machine=web_system.machine,
         errors=errors,
         components=hl.snapshot,
         quota=quota.report,
-        views=web_data.Views(db, sched, agenda, notes=web_data.MemoryNotes()), bus=bus)
+        views=web_data.Views(db, sched, agenda, notes=notes), bus=bus)
 
 
 def start_web(deps: web_server.Deps | None):
