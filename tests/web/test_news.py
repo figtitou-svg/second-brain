@@ -77,6 +77,24 @@ def test_daily_brief_is_written_once_and_survives_restart(tmp_path):
     assert again.brief("2026-11-27").lines == b.lines and again.brief("2026-11-28") is None
 
 
+def test_promos_never_reach_the_brief():
+    for t in ("Black Friday : les meilleures offres", "Bon plan : la PS5 à prix cassé", "iPhone 16 à -30 %",
+              "Les soldes d'hiver commencent", "Code promo Fnac", "Des centaines de deals chez Amazon"):
+        assert news.is_promo(t), t
+    for t in ("Une faille dans OpenSSH", "Sommet européen sur la défense", "Le prix Nobel de physique"):
+        assert not news.is_promo(t), t
+    feeds = [news.Feed("Tech", [news.Item("Black Friday : -50 % sur les SSD", "https://x/1"),
+                                news.Item("Faille critique dans Chrome", "https://x/2")])]
+    prompts = []
+
+    def llm(p):
+        prompts.append(p)
+        return "🔐 Faille critique dans Chrome.\n🛍️ Des promos Black Friday partout.\n🌍 Accord à Bruxelles."
+    b = news.write_brief(feeds, llm, "2026-11-27")
+    assert "SSD" not in prompts[0] and "Chrome" in prompts[0]
+    assert b.lines == ["🔐 Faille critique dans Chrome.", "🌍 Accord à Bruxelles."]
+
+
 def test_brief_unusable_answer_keeps_nothing():
     c = news.NewsCache([("Tech", "a")], lambda u: RSS, clock=lambda: NOW)
     c.refresh()

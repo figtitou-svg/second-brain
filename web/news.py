@@ -58,7 +58,8 @@ BRIEF_PROMPT = (
     "Écris un résumé du jour en EXACTEMENT 3 lignes, en français simple, sans markdown ni puce ni numéro : "
     "une ligne tech (de préférence cybersécurité ou informatique), une ligne monde (géopolitique), et une ligne "
     "sur le sujet le plus important qui reste. Chaque ligne fait au plus 22 mots, commence par un emoji qui la "
-    "résume, et dit l'essentiel (qui, quoi) sans formule d'introduction."
+    "résume, et dit l'essentiel (qui, quoi) sans formule d'introduction. Ignore complètement les promotions, "
+    "bons plans, soldes, réductions et tests d'achat : ce ne sont pas des actualités."
 )
 
 
@@ -67,14 +68,25 @@ def _clean_line(line: str) -> str:
     return " ".join(line.replace("**", "").split())[:220]
 
 
+# titres commerciaux (promos, bons plans) : jamais donnés à l'IA, ce n'est pas de l'actualité
+PROMO = re.compile(r"black friday|cyber monday|bons? plans?|promos?\b|promotions?|soldes|r[ée]ductions?|\bdeals?\b"
+                   r"|codes? promo|prix (?:cass|bas|fou)|meilleurs? prix|à prix|moins cher|-\s?\d+\s?%|\d+\s?%\s+de r"
+                   r"|offre (?:sp[ée]ciale|limit)|vente flash|French Days|Prime Day", re.I)
+
+
+def is_promo(title: str) -> bool:
+    return PROMO.search(title or "") is not None
+
+
 def write_brief(feeds: list[Feed], llm: Callable[[str], str], day: str) -> Brief | None:
-    """Demande le résumé à l'IA ; None si rien à résumer ou réponse inutilisable."""
-    parts = [f"[{f.name}]\n" + "\n".join(f"- {i.title}" for i in f.items[:BRIEF_TITLES]) for f in feeds if f.items]
+    """Demande le résumé à l'IA (sans les titres de promos) ; None si rien à résumer ou réponse inutilisable."""
+    kept = [(f.name, [i for i in f.items if not is_promo(i.title)][:BRIEF_TITLES]) for f in feeds]
+    parts = [f"[{name}]\n" + "\n".join(f"- {i.title}" for i in items) for name, items in kept if items]
     if not parts:
         return None
     raw = llm(BRIEF_PROMPT.format(titles="\n\n".join(parts))) or ""
-    lines = [l for l in (_clean_line(x) for x in raw.splitlines()) if len(l) > 8][:3]
-    return Brief(day, lines, [f.name for f in feeds if f.items]) if lines else None
+    lines = [l for l in (_clean_line(x) for x in raw.splitlines()) if len(l) > 8 and not is_promo(l)][:3]
+    return Brief(day, lines, [name for name, items in kept if items]) if lines else None
 
 def feeds_from_env(env: dict | None = None) -> list[tuple[str, str]]:
     """`NEWS_FEEDS="Nom|url,Nom|url"` ; vide ou absent : les flux par défaut ; « off » : aucun."""
