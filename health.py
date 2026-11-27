@@ -25,7 +25,8 @@ LABELS = {"gmail": "Gmail", "insa_mail": "Mail INSA", "drive": "Drive", "notion"
           "stakes": "Importance des tâches (IA)", "job_hours": "Heures de job (Franck)", "journal": "Journal (Google Docs)",
           "bot": "Bot Telegram", "google_auth": "Autorisation Google", "projects": "Assistant de projet",
           "pwatch": "Surveillance des projets", "repeat": "Messages répétés (anti-boucle)",
-          "autoplan": "Placement automatique des tâches", "weekask": "Question du lundi"}
+          "autoplan": "Placement automatique des tâches", "weekask": "Question du lundi",
+          "news": "Actus de l'accueil", "review": "Revue du soir"}
 # services qui passent par l'autorisation Google : s'ils marchent, elle n'est plus en panne
 GOOGLE_JOBS = frozenset({"gmail", "drive", "coach"})
 

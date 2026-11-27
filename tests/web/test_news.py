@@ -1,0 +1,56 @@
+from datetime import datetime, timezone
+
+import pytest
+
+from web import news
+
+RSS = b"""<?xml version="1.0"?><rss version="2.0"><channel><title>T</title>
+<item><title>  Un   titre </title><link>https://ex.fr/a</link><pubDate>Fri, 27 Nov 2026 10:00:00 +0000</pubDate></item>
+<item><title>Piege</title><link>javascript:alert(1)</link></item>
+<item><title>Deux</title><link>https://ex.fr/b</link></item>
+<item><title>Trois</title><link>https://ex.fr/c</link></item>
+<item><title>Quatre</title><link>https://ex.fr/d</link></item>
+</channel></rss>"""
+ATOM = b"""<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"><title>A</title>
+<entry><title>Alerte</title><link href="https://cert.fr/1"/><updated>2026-11-27T08:00:00Z</updated></entry></feed>"""
+NOW = datetime(2026, 11, 27, 12, tzinfo=timezone.utc)
+
+
+def test_parse_rss_keeps_three_safe_items():
+    items = news.parse(RSS)
+    assert [i.title for i in items] == ["Un titre", "Deux", "Trois"]
+    assert items[0].at == datetime(2026, 11, 27, 10, tzinfo=timezone.utc)
+
+
+def test_parse_atom():
+    (i,) = news.parse(ATOM)
+    assert i.url == "https://cert.fr/1" and news.age(i.at, NOW) == "il y a 4 h"
+
+
+def test_cache_keeps_old_titles_when_a_source_fails():
+    calls = {"n": 0}
+
+    def fetcher(url):
+        calls["n"] += 1
+        if url == "b" and calls["n"] > 2:
+            raise OSError("réseau")
+        return RSS if url == "a" else ATOM
+    c = news.NewsCache([("Tech", "a"), ("Monde", "b")], fetcher, clock=lambda: NOW)
+    assert c.get() == []
+    assert c.refresh() == 4
+    c.refresh()
+    feeds = c.get()
+    assert [f.name for f in feeds] == ["Tech", "Monde"] and feeds[1].items[0].title == "Alerte"
+    assert feeds[0].items[0].age == "il y a 2 h"
+
+
+def test_all_sources_down_is_reported():
+    c = news.NewsCache([("Tech", "a")], lambda u: (_ for _ in ()).throw(OSError("x")))
+    with pytest.raises(RuntimeError):
+        c.refresh()
+
+
+def test_feeds_from_env():
+    assert news.feeds_from_env({}) == list(news.DEFAULT_FEEDS)
+    assert news.feeds_from_env({"NEWS_FEEDS": "off"}) == []
+    assert news.feeds_from_env({"NEWS_FEEDS": "Cyber|https://x/f, Bad|ftp://y"}) == [("Cyber", "https://x/f")]

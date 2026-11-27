@@ -30,7 +30,8 @@ from coach.calendar_client import GoogleCalendarClient  # noqa: E402
 from coach.db import Database  # noqa: E402
 from coach.rules import load_rules  # noqa: E402
 from coach.scheduler import CoachScheduler  # noqa: E402
-from web import data as web_data, live as web_live, notifylog, server as web_server, shorten, system as web_system  # noqa: E402
+from web import data as web_data, live as web_live, news as web_news, notifylog, server as web_server, shorten  # noqa: E402
+from web import system as web_system  # noqa: E402
 
 log = logging.getLogger("run")
 
@@ -64,13 +65,15 @@ def _tr(cb: str) -> str:
 
 
 def web_deps(service: BotService, db: Database, sched: CoachScheduler, hl: health.Health,
-             errors: web_system.ErrorLog, bus: web_live.Bus | None = None) -> web_server.Deps:
+             errors: web_system.ErrorLog, bus: web_live.Bus | None = None, news=None,
+             review=None) -> web_server.Deps:
     """Ce que lit la page web : le même service, la même base et le même planificateur que le bot."""
     agenda = web_data.AgendaCache(sched.calendar.agenda)
     notes = web_data.MemoryNotes()
     return web_server.Deps(
         svc=service,
-        home=lambda: web_data.build_home(db, sched, agenda, sched.now(), notes=notes),
+        home=lambda: web_data.build_home(db, sched, agenda, sched.now(), notes=notes,
+                                         news=news.get if news is not None else None, review=review),
         machine=web_system.machine,
         errors=errors,
         components=hl.snapshot,
@@ -151,6 +154,9 @@ def main() -> None:
     store.configure_rdv(functools.partial(router.complete, prefer_fallback=True, timeout=40),
                         functools.partial(router.read_image, timeout=60))
     add("stakes", lambda: log.info("enjeu : %d tâche(s) notée(s)", store.rate_stakes()), 30)
+    news = web_news.NewsCache()                                     # actus de l'accueil (flux RSS publics)
+    if news.feeds:
+        add("news", lambda: log.info("actus : %d titre(s)", news.refresh()), 60)
 
     if not args.no_gmail:
         import ingest_gmail
@@ -190,7 +196,7 @@ def main() -> None:
     # un seul BotService : Telegram et la page web font exactement la même chose
     service = BotService(CoachAdapter(), MemoryAdapter(), RouterAdapter(), cfg.allowed_user_id, journal=journal.add)
     try:
-        start_web(web_deps(service, db, sched, hl, errors, bus))
+        start_web(web_deps(service, db, sched, hl, errors, bus, news=news))
     except Exception:  # noqa: BLE001 - même la construction des dépendances ne doit pas bloquer le bot
         log.exception("page web : préparation impossible, le bot continue sans elle")
     asyncio.set_event_loop(asyncio.new_event_loop())  # Python 3.14 : plus de boucle implicite
