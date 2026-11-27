@@ -30,7 +30,7 @@ from coach.calendar_client import GoogleCalendarClient  # noqa: E402
 from coach.db import Database  # noqa: E402
 from coach.rules import load_rules  # noqa: E402
 from coach.scheduler import CoachScheduler  # noqa: E402
-from web import data as web_data, live as web_live, notifylog, server as web_server, system as web_system  # noqa: E402
+from web import data as web_data, live as web_live, notifylog, server as web_server, shorten, system as web_system  # noqa: E402
 
 log = logging.getLogger("run")
 
@@ -102,7 +102,9 @@ def main() -> None:
     db: Database | None = None
     # l'unique `notify` du programme : envoie via Telegram et journalise (sans jamais gêner l'envoi)
     bus = web_live.Bus()                    # le direct du site : un seul bus, partagé par notify et la page web
-    notify = notifylog.logged(_telegram_notify(cfg.token, cfg.allowed_user_id), lambda: db, _tr,
+    # Telegram reçoit la version courte (titre + 2 lignes + lien vers le site) ; le journal garde le texte complet
+    telegram = shorten.shortened(_telegram_notify(cfg.token, cfg.allowed_user_id), shorten.site_url())
+    notify = notifylog.logged(telegram, lambda: db, _tr,
                               on_logged=lambda i, text, rows: bus.publish("bot", {"id": i, "text": text, "buttons": rows}))
     # anti-répétition : un message envoyé en boucle est bloqué au 3e envoi identique en 2 h, et signalé
     notify = guard = repeat_guard.RepeatGuard(notify)
