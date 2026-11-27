@@ -72,7 +72,7 @@ def web_deps(service: BotService, db: Database, sched: CoachScheduler, hl: healt
     return web_server.Deps(
         svc=service,
         home=lambda: web_data.build_home(db, sched, agenda, sched.now(), notes=notes,
-                                         news=news.get if news is not None else None),
+                                         brief=(lambda now: news.brief(now.date().isoformat())) if news else None),
         machine=web_system.machine,
         errors=errors,
         components=hl.snapshot,
@@ -154,9 +154,16 @@ def main() -> None:
                         functools.partial(router.read_image, timeout=60))
     add("stakes", lambda: log.info("enjeu : %d tâche(s) notée(s)", store.rate_stakes()), 30)
     add("review", lambda: store.review_ping(notify, shorten.site_url()), 15)   # 21 h : la revue du soir
-    news = web_news.NewsCache()                                     # actus de l'accueil (flux RSS publics)
+    news = web_news.NewsCache()                                     # résumé du jour (flux RSS publics + IA)
+    news.load_brief()
+    brief_llm = functools.partial(router.complete, sensitivity="public", prefer_fallback=True, timeout=60)
+
+    def news_job() -> None:
+        log.info("actus : %d titre(s)", news.refresh())
+        if news.update_brief(brief_llm, sched.now()):
+            log.info("actus : résumé du jour écrit")
     if news.feeds:
-        add("news", lambda: log.info("actus : %d titre(s)", news.refresh()), 60)
+        add("news", news_job, 60)
 
     if not args.no_gmail:
         import ingest_gmail

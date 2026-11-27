@@ -1,6 +1,7 @@
 {# Agenda : grille horaire de 1, 3 ou 7 jours (colonnes alignées sur une même plage d'heures). Rester appuyé sur
    un créneau déplaçable (data-move) le fait glisser (app.js) ; les cours importés sont verrouillés (🔒).
    Toucher un créneau ouvre sa fiche ; toucher un trou propose d'y ajouter un rendez-vous. #}
+{% from "_daycol.html" import hour_labels, day_column %}
 {% set KIND = {"block": "Bloc", "course": "Cours", "event": "Rendez-vous"} %}
 {% set VUES = [("jour", "Jour"), ("3j", "3 jours"), ("semaine", "Semaine")] %}
 {% set days = agenda.days %}
@@ -41,32 +42,8 @@
     {% endfor %}
   </div>
   <div class="gbody">
-    <div class="ghours" aria-hidden="true">
-      {% if total > 0 %}{% for i in range(25) %}{% set h = first_h + timedelta(hours=i) %}
-      {% if d0.window_start <= h <= d0.window_end %}<span style="top: {{ ((h - d0.window_start).total_seconds() * 100 / total)|round(2) }}%">{{ h|hm }}</span>{% endif %}
-      {% endfor %}{% endif %}
-    </div>
-    {% for d in days %}
-    <div class="gcol{% if d.day == agenda.today %} today{% endif %}" data-day="{{ d.day.isoformat() }}" data-ws="{{ d.window_start.isoformat() }}" data-we="{{ d.window_end.isoformat() }}"
-         aria-label="{{ d.day|fr_day }}">
-      {% if total > 0 %}{% for i in range(25) %}{% set h = first_h + timedelta(hours=i) %}
-      {% if d0.window_start < h < d0.window_end %}<i class="gline" style="top: {{ ((h - d0.window_start).total_seconds() * 100 / total)|round(2) }}%" aria-hidden="true"></i>{% endif %}
-      {% endfor %}{% endif %}
-      {% for it in d.items %}
-      <div class="slot {{ it.kind }}{% if not it.move %} locked{% endif %}" style="--c: {{ it.color }}; top: {{ it.top }}%; height: {{ it.height }}%; --lane: {{ it.lane }}; --lanes: {{ it.lanes }}"
-           role="button" tabindex="0" data-sheet data-title="{{ it.title }}" data-when="{{ it.start|fr_day_short }} · {{ it.start|hm(tz) }}–{{ it.end|hm(tz) }}"
-           data-type="{{ 'Tâche planifiée' if it.kind == 'block' else it.title|agenda_label }}" data-kind="{{ it.kind }}" data-block="{{ it.block_id or '' }}" data-task="{{ it.task_id or '' }}"
-           data-hide="{{ it.title if it.kind == 'course' and not agenda_recurring(it.title) else '' }}" data-hideone="{{ it.hide_key or '' }}" data-event="{{ it.event_id or '' }}"{% if it.from_mail %} data-mail="1"{% endif %}
-           {% if it.move %}data-move="{{ it.move }}" data-start="{{ it.start.astimezone(tz).isoformat() }}" data-end="{{ it.end.astimezone(tz).isoformat() }}"{% endif %}>
-        <span class="time">{{ it.start|hm(tz) }}{% if not it.move %}<span class="lk"> 🔒</span>{% endif %}</span> <span class="name">{{ it.title }}</span>
-        {% if it.move %}<span class="grip" aria-hidden="true"></span>{% endif %}
-      </div>
-      {% endfor %}
-      {% if d.day == agenda.today and agenda.now and d.window_start <= agenda.now <= d.window_end %}
-      <div class="nowline" style="top: {{ ((agenda.now - d.window_start).total_seconds() * 100 / total)|round(2) }}%" aria-hidden="true"></div>
-      {% endif %}
-    </div>
-    {% endfor %}
+    {{ hour_labels(d0) }}
+    {% for d in days %}{{ day_column(d, agenda.today, agenda.now) }}{% endfor %}
   </div>
 </div>
 <p class="muted ghint">Reste appuyé sur un créneau pour le déplacer · touche un espace vide pour ajouter un rendez-vous · 🔒 cours de l'école (masquables seulement)</p>

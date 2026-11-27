@@ -282,7 +282,6 @@ def test_home_shows_now_ring_with_block_buttons():
         page = await (await c.get("/")).text()
         assert "Entraîner le modèle" in page and ">52<" in page   # <text … data-countdown>52</text>
         assert f'data-cb="ok:{b.id}"' in page and f'data-cb="rep:{b.id}"' in page
-        assert f'href="/projets/{p.id}"' in page                 # le cercle ouvre la page du projet
         assert data.project_colors(db)[p.id] in page
         frag = await (await c.get("/fragment/home")).text()
         assert ">52<" in frag and "<nav" not in frag            # le fragment ne contient que le corps
@@ -332,18 +331,15 @@ def test_discussion_lists_command_shortcuts_and_reply_buttons():
     run(app, scenario)
 
 
-def test_zero_progress_ring_draws_no_arc():
-    rings = [data.Ring("p0", "Recherche", "#3CC7A6", 0, None, False, None),
-             data.Ring("p3", "Projet IA", "#9B8CFF", 33, 10, False, None)]
+def test_home_cockpit_has_no_project_rings_anymore():
+    rings = [data.Ring("p0", "Recherche", "#3CC7A6", 0, None, False, None)]
     home = data.Home(NOW, NOW, NOW, 50.0, None, [], [], rings, data.Counters(0, 0, 0))
     app, _ = make_app(home_fn=lambda: home)
 
     async def scenario(c):
         await login(c)
         page = await (await c.get("/")).text()
-        zero = page.split('href="/projets/p0"')[1].split("</a>")[0]
-        third = page.split('href="/projets/p3"')[1].split("</a>")[0]
-        assert 'class="arc"' not in zero and 'class="arc"' in third and 'stroke-dashoffset="67"' in third
+        assert 'class="cockpit"' in page and 'href="/projets/p0"' not in page   # les projets ont leur page
     run(app, scenario)
 
 

@@ -258,8 +258,12 @@ def test_now_card_next_is_never_tomorrows_block():
 def test_home_template_prints_no_start_time_for_another_day():
     import jinja2
     from pathlib import Path
+    from coach import fmt
     env_ = jinja2.Environment(loader=jinja2.FileSystemLoader(Path(data.__file__).parent / "templates"),
                               autoescape=True)
+    env_.filters.update(tg=lambda t: t, fr_day=fmt.day_long, fr_day_short=fmt.day_short,
+                        hm=lambda d, tz=None: f"{d:%Hh%M}", agenda_label=lambda t: t)
+    env_.globals.update(timedelta=timedelta, agenda_recurring=lambda t: False)
     card = data.NowCard(False, "Demain", data.NO_PROJECT, dt(2026, 10, 28, 9, 30), dt(2026, 10, 28, 10, 30),
                         1380, 60, "b1", "Après", dt(2026, 10, 28, 11))
     home = data.Home(NOW, dt(2026, 10, 27, 8), dt(2026, 10, 27, 22), 17.5, card, [], [], [],

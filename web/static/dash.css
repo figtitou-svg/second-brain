@@ -169,3 +169,110 @@ body:has(.composer) .fab,body:has(#thread) .fab{display:none}   /* une saisie es
 .ptr.spin{animation:spin .8s linear infinite}
 @keyframes spin{to{rotate:360deg}}
 .grid.n7 .gday>a{font-size:11px;padding:0 2px}.grid.n7 .gday>a b{font-size:14px}
+
+/* === accueil « cockpit » ======================================================================================
+   Téléphone : les blocs s'empilent. Tablette (≥ 700 px) : 2 colonnes. Ordinateur (≥ 1100 px) : 3 colonnes qui
+   tiennent dans la hauteur de l'écran ; seules les listes longues défilent à l'intérieur de leur bloc. */
+#home{display:block!important}
+.cockpit{display:flex;flex-direction:column;gap:14px;min-width:0}
+.cockpit>*{min-width:0}
+.ck-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding-left:52px;min-height:44px}
+.ck-head h1{font-size:20px;line-height:1.2;margin:0}
+.ck-head h1::first-letter{text-transform:uppercase}
+.ck-add{display:none;margin-left:auto;min-height:36px;border-radius:999px;font-weight:700;background:var(--grad,var(--accent));color:var(--on-grad,var(--bg));border:0}
+body:has(#home) .fab{display:none!important}
+.ck-clock{font-variant-numeric:tabular-nums}
+.alertpill{display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:6px 12px;border-radius:999px;font-size:13px;
+  color:var(--text);text-decoration:none;background:color-mix(in srgb,var(--alert) 24%,var(--card));box-shadow:inset 0 0 0 1px var(--alert);
+  overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.alertpill small{color:var(--muted);overflow:hidden;text-overflow:ellipsis}
+.ck-left,.ck-right{display:flex;flex-direction:column;gap:12px;min-width:0;min-height:0}
+.ck-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 6px;font-size:13px;color:var(--muted);font-weight:400}
+.ck-h a,.linkbtn{display:inline-flex;align-items:center;min-height:32px;color:var(--accent);text-decoration:none;font-size:13px}
+.linkbtn{background:none;border:0;padding:0 6px;min-height:32px}
+.ck-tools{display:inline-flex;align-items:center;gap:6px}
+.cockpit .now{margin:0;padding:12px}
+.cockpit .now .ring{width:72px;height:72px}
+.cockpit .now .title{font-size:17px}
+.ck-prio{display:flex;flex-direction:column;min-height:0}
+.ck-prio .prio-card{padding:10px 12px}
+.ck-prio .prio-card .prio-title{font-size:16px;margin:4px 0}
+.ck-prio .prio-card p{margin:0}
+.ck-prio .row-actions{margin-top:8px}
+.ck-prio .row-actions button{min-height:40px}
+.ck-next{list-style:none;padding:0;margin:8px 0 0;display:flex;flex-direction:column;gap:6px;min-height:0}
+.ck-next li{display:flex;align-items:center;gap:6px;border-radius:12px;background:var(--glass,var(--card));
+  box-shadow:inset 3px 0 0 var(--c),inset 0 0 0 1px var(--glass-line,var(--line))}
+.ck-next a{flex:1;min-width:0;display:flex;flex-direction:column;padding:6px 10px;color:var(--text);text-decoration:none}
+.ck-next .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600;font-size:14px}
+.ck-next small{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ck-next .dot{display:none}
+.ck-next .icon-btn{flex:none;width:40px;min-height:40px;margin-right:4px;padding:0}
+.ck-day{display:flex;flex-direction:column;min-width:0;min-height:0}
+.ckgrid{margin:0;flex:1;min-height:0;display:flex;flex-direction:column}
+.ckgrid .gbody{height:560px;grid-template-columns:var(--gut) minmax(0,1fr)}
+.ck-dues{list-style:none;padding:0;margin:8px 0 0;display:flex;flex-wrap:wrap;gap:6px}
+.ck-dues a{display:inline-block;padding:4px 10px;border-radius:999px;font-size:12px;color:var(--text);text-decoration:none;
+  background:color-mix(in srgb,var(--c) 22%,var(--card));box-shadow:inset 0 0 0 1px var(--c)}
+.cockpit .nudge{margin:0;padding:10px 12px;gap:8px}
+.cockpit .nudge p{font-size:14px}
+.cockpit .nudge .row-actions button,.cockpit .nudge .button{min-height:38px;font-size:14px}
+.ck-inbox{display:flex;flex-direction:column;min-height:0}
+.ck-inbox .feed{margin:0;gap:6px}
+.ck-inbox .feedcard summary{min-height:44px;padding:4px 10px}
+.ck-inbox .fbody{padding:0 10px 10px 44px;font-size:14px}
+.fnote{display:flex;align-items:center;gap:10px;min-height:44px;padding:4px 10px;color:var(--text);text-decoration:none}
+.fnote .ftitle{color:var(--text)}
+.ck-empty{margin:4px 0}
+.brief{border-radius:14px;padding:10px 14px;background:var(--glass,var(--card));box-shadow:inset 0 0 0 1px var(--glass-line,var(--line))}
+.brief ul{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:6px}
+.brief li{font-size:14px;line-height:1.4;overflow-wrap:anywhere}
+.brief p{margin:0;font-size:13px}.brief .src{margin-top:6px;font-size:11px}
+.cockpit .review{margin:0}
+
+/* tablette : 2 colonnes (gauche + droite empilées à gauche, la journée à droite) */
+@media (min-width:700px){
+  .ck-head{padding-left:0}
+  .cockpit{display:grid;gap:14px 16px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+    grid-template-areas:"head head" "left day" "right day";grid-template-rows:auto auto 1fr}
+  .ck-head{grid-area:head}.ck-left{grid-area:left}.ck-day{grid-area:day}.ck-right{grid-area:right}
+  .ckgrid .gbody{height:auto;flex:1;min-height:520px}
+}
+/* ordinateur : 3 colonnes, tout dans la hauteur de l'écran (rien ne fait défiler la page) */
+@media (min-width:1100px){
+  main:has(#home){padding-top:18px;padding-bottom:18px}
+  #home~.composer{display:none}
+  .ck-add{display:inline-flex;align-items:center}
+  .cockpit{height:calc(100dvh - 36px);grid-template-columns:minmax(260px,.95fr) minmax(320px,1.25fr) minmax(280px,1fr);
+    grid-template-areas:"head head head" "left day right";grid-template-rows:auto minmax(0,1fr);overflow:hidden}
+  .ck-left,.ck-right,.ck-day{overflow:hidden}
+  .ck-prio{flex:1}
+  .ck-scroll{overflow-y:auto;min-height:0;scrollbar-width:thin}
+  .ck-next{flex:1}
+  .ck-inbox{flex:1}
+  .ck-inbox .feed{flex:1}
+  .ckgrid .gbody{min-height:0;height:100%}
+  .brief{flex:none;max-height:40%;overflow-y:auto}
+  .cockpit .review{flex:1}
+}
+/* écran d'ordinateur peu haut (portable 13 pouces) : plus compact */
+@media (min-width:1100px) and (max-height:820px){
+  .cockpit{gap:10px 14px}
+  .cockpit .now{padding:8px 10px}.cockpit .now .ring{width:56px;height:56px}
+  .cockpit .now .title{font-size:15px}
+  .ck-prio .prio-why{display:none}
+  .ck-prio .prio-kicker{display:none}
+  .brief li{font-size:13px}
+}
+.ck-prio .row-actions{flex-wrap:nowrap}
+.ck-prio .row-actions button:not(.primary){flex:0 0 44px;padding:0}
+.ck-prio .row-actions .primary{min-width:0}
+/* téléphone : l'ordre de lecture (ce qui presse d'abord), les colonnes ne sont plus des blocs */
+@media (max-width:699px){
+  .ck-left,.ck-right{display:contents}
+  .ck-head{order:0}.cockpit .now{order:1}.cockpit .review{order:2}.cockpit .nudge{order:3}.ck-inbox{order:4}
+  .ck-prio{order:5}.ck-day{order:6}.brief{order:7}
+  .ck-next li:nth-child(n+3){display:none}
+}
+@media (min-width:700px){.grid.n7{overflow:visible}}
+@media (min-width:1100px){#agenda .grid .gbody{height:calc(100dvh - 250px);min-height:440px}main:has(#agenda){padding-top:16px}}

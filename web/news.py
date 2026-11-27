@@ -4,14 +4,17 @@ L'accueil ne fait jamais de lecture réseau : il prend la dernière valeur connu
 appelé par la tâche de fond toutes les heures ; une source en panne garde ses anciens titres."""
 from __future__ import annotations
 
+import json
 import logging
 import os
+import re
 import threading
 import urllib.request
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
+from pathlib import Path
 from typing import Callable
 
 log = logging.getLogger("web.news")
@@ -38,6 +41,40 @@ class Feed:
     name: str
     items: list[Item]
 
+
+@dataclass(frozen=True)
+class Brief:
+    """Résumé du jour : 3 phrases courtes écrites par l'IA à partir des titres des flux."""
+    day: str                     # AAAA-MM-JJ
+    lines: list[str]
+    sources: list[str]           # noms des flux utilisés
+
+
+BRIEF_PATH = Path("data") / "news_brief.json"
+BRIEF_FROM = 6                   # heure locale à partir de laquelle on écrit le résumé du jour
+BRIEF_TITLES = 10                # titres par flux donnés à l'IA
+BRIEF_PROMPT = (
+    "Voici les titres d'actualité du jour, par rubrique.\n{titles}\n\n"
+    "Écris un résumé du jour en EXACTEMENT 3 lignes, en français simple, sans markdown ni puce ni numéro : "
+    "une ligne tech (de préférence cybersécurité ou informatique), une ligne monde (géopolitique), et une ligne "
+    "sur le sujet le plus important qui reste. Chaque ligne fait au plus 22 mots, commence par un emoji qui la "
+    "résume, et dit l'essentiel (qui, quoi) sans formule d'introduction."
+)
+
+
+def _clean_line(line: str) -> str:
+    line = re.sub(r"^\s*(?:[-•*]+|\d+[.)])\s*", "", line).strip()
+    return " ".join(line.replace("**", "").split())[:220]
+
+
+def write_brief(feeds: list[Feed], llm: Callable[[str], str], day: str) -> Brief | None:
+    """Demande le résumé à l'IA ; None si rien à résumer ou réponse inutilisable."""
+    parts = [f"[{f.name}]\n" + "\n".join(f"- {i.title}" for i in f.items[:BRIEF_TITLES]) for f in feeds if f.items]
+    if not parts:
+        return None
+    raw = llm(BRIEF_PROMPT.format(titles="\n\n".join(parts))) or ""
+    lines = [l for l in (_clean_line(x) for x in raw.splitlines()) if len(l) > 8][:3]
+    return Brief(day, lines, [f.name for f in feeds if f.items]) if lines else None
 
 def feeds_from_env(env: dict | None = None) -> list[tuple[str, str]]:
     """`NEWS_FEEDS="Nom|url,Nom|url"` ; vide ou absent : les flux par défaut ; « off » : aucun."""
@@ -123,6 +160,39 @@ class NewsCache:
         self.clock = clock or (lambda: datetime.now(timezone.utc))
         self._items: dict[str, list[Item]] = {}
         self._lock = threading.Lock()
+        self.brief_path: Path | None = None
+        self._brief: Brief | None = None
+
+    # --- résumé du jour -------------------------------------------------------------------------------------
+    def load_brief(self, path: Path = BRIEF_PATH) -> None:
+        """Le résumé déjà écrit aujourd'hui survit au redémarrage du bot."""
+        self.brief_path = path
+        try:
+            d = json.loads(path.read_text(encoding="utf-8"))
+            self._brief = Brief(str(d["day"]), [str(x) for x in d["lines"]][:3], [str(x) for x in d.get("sources", [])])
+        except (OSError, ValueError, KeyError, TypeError):
+            self._brief = None
+
+    def brief(self, today: str | None = None) -> Brief | None:
+        b = self._brief
+        return b if b is not None and (today is None or b.day == today) else None
+
+    def update_brief(self, llm: Callable[[str], str], now: datetime) -> bool:
+        """Une fois par jour (à partir de BRIEF_FROM h) : le résumé est écrit puis gardé. True s'il vient d'être écrit."""
+        day = now.date().isoformat()
+        if now.hour < BRIEF_FROM or self.brief(day) is not None:
+            return False
+        b = write_brief(self.get(), llm, day)
+        if b is None:
+            return False
+        self._brief = b
+        if self.brief_path is not None:
+            try:
+                self.brief_path.parent.mkdir(parents=True, exist_ok=True)
+                self.brief_path.write_text(json.dumps(b.__dict__, ensure_ascii=False), encoding="utf-8")
+            except OSError:
+                log.warning("résumé du jour : enregistrement impossible", exc_info=True)
+        return True
 
     def refresh(self) -> int:
         """Relit chaque flux ; une source en panne garde ses anciens titres. Retourne le nombre de titres."""

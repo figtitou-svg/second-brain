@@ -80,7 +80,8 @@ def test_home_page_shows_dashboard_sections():
     async def scenario(c):
         await login(c)
         page = await (await c.get("/")).text()
-        assert 'class="vstrip"' in page and "Info DS" in page
-        assert page.count('<li><a href="/agenda?vue=jour&amp;jour=') == 7
-        assert 'href="/taches?filtre=retard"' in page and 'href="/suggestions"' in page
+        _left, day, right = (page.split(f'class="{k}"')[1] for k in ("ck-left", "ck-day", "ck-right"))
+        assert "Info DS" in right and 'data-feed="' in right and "résumé du jour" in right
+        assert 'class="gcol' in day and 'data-ws="' in day            # la journée en colonne, glissable
+        assert "+ Ajouter" in page and 'class="vstrip"' not in page
     run(app, scenario)

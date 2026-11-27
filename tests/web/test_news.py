@@ -54,3 +54,30 @@ def test_feeds_from_env():
     assert news.feeds_from_env({}) == list(news.DEFAULT_FEEDS)
     assert news.feeds_from_env({"NEWS_FEEDS": "off"}) == []
     assert news.feeds_from_env({"NEWS_FEEDS": "Cyber|https://x/f, Bad|ftp://y"}) == [("Cyber", "https://x/f")]
+
+
+def test_daily_brief_is_written_once_and_survives_restart(tmp_path):
+    c = news.NewsCache([("Tech", "a"), ("Monde", "b")], lambda u: RSS if u == "a" else ATOM, clock=lambda: NOW)
+    c.load_brief(tmp_path / "brief.json")
+    c.refresh()
+    prompts = []
+
+    def llm(prompt):
+        prompts.append(prompt)
+        return "1. 🔐 Une faille corrigée.\n- 🌍 Accord européen sur la défense.\n**🤖 Un processeur RISC-V.**\n"
+    morning = datetime(2026, 11, 27, 5, tzinfo=timezone.utc)
+    assert not c.update_brief(llm, morning) and prompts == []                 # avant 6 h : rien
+    assert c.update_brief(llm, NOW)
+    assert "Un titre" in prompts[0] and "[Monde]" in prompts[0]
+    b = c.brief("2026-11-27")
+    assert b.lines == ["🔐 Une faille corrigée.", "🌍 Accord européen sur la défense.", "🤖 Un processeur RISC-V."]
+    assert not c.update_brief(llm, NOW) and len(prompts) == 1                # une fois par jour
+    again = news.NewsCache([("Tech", "a")])
+    again.load_brief(tmp_path / "brief.json")
+    assert again.brief("2026-11-27").lines == b.lines and again.brief("2026-11-28") is None
+
+
+def test_brief_unusable_answer_keeps_nothing():
+    c = news.NewsCache([("Tech", "a")], lambda u: RSS, clock=lambda: NOW)
+    c.refresh()
+    assert not c.update_brief(lambda p: "ok", NOW) and c.brief() is None

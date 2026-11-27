@@ -185,7 +185,10 @@ class Home:
     nudge: object = None                              # dashboard.Nudge : le rappel à l'ordre du moment
     seen: list = field(default_factory=list)          # dashboard.VCard : carrousel « À voir »
     unread: int = 0
-    news: list = field(default_factory=list)          # news.Feed : actus (tech, monde)
+    brief: object = None                              # news.Brief : résumé du jour écrit par l'IA
+    day: object = None                                # DayView : la journée en colonne (cockpit)
+    inbox: list = field(default_factory=list)         # feed.FeedItem non lus (colonne « À voir »)
+    fresh_notes: list = field(default_factory=list)   # dashboard.VCard : notes des dernières 48 h
     review: object = None                             # review.Review : revue du soir (après 21 h)
 
 
@@ -234,7 +237,7 @@ def week_loads(db: Database, sched, agenda: AgendaCache, now: datetime, tasks: d
     return out
 
 
-def build_home(db: Database, sched, agenda: AgendaCache, now: datetime, notes=None, news=None) -> Home:
+def build_home(db: Database, sched, agenda: AgendaCache, now: datetime, notes=None, brief=None) -> Home:
     ws, we = day_window(sched, now)
     tasks = {t.id: t for t in db.list_tasks()}
     colors = project_colors(db)
@@ -309,15 +312,21 @@ def build_home(db: Database, sched, agenda: AgendaCache, now: datetime, notes=No
         log.warning("accueil : notes récentes illisibles", exc_info=True)
         recent_notes = []
     try:
-        week = week_loads(db, sched, agenda, now, tasks)
+        today = agenda_day(db, sched, agenda, now.astimezone(sched.tz).date())
+    except Exception:  # noqa: BLE001 - la colonne du jour manque, le reste s'affiche
+        log.warning("accueil : journée illisible", exc_info=True)
+        today = None
+    try:
+        the_brief = brief(now) if callable(brief) else brief
     except Exception:  # noqa: BLE001
-        log.warning("accueil : charge de la semaine illisible", exc_info=True)
-        week = []
+        log.warning("accueil : résumé du jour illisible", exc_info=True)
+        the_brief = None
+    seen = dashboard.carousel(unread_items, recent_notes, now)
     return Home(now, ws, we, round(_pct(now, ws, we), 2), now_card, segments, focus, rings,
                 Counters(len(open_tasks), overdue, suggestions), score,
-                week=week, nudge=dashboard.pick_nudge(now, score, rings, focus, left_today),
-                seen=dashboard.carousel(unread_items, recent_notes, now), unread=feed.unread(db, now),
-                news=list(news() if callable(news) else news or []),
+                nudge=dashboard.pick_nudge(now, score, rings, focus, left_today),
+                seen=seen, unread=feed.unread(db, now), brief=the_brief, day=today,
+                inbox=unread_items[:20], fresh_notes=[c for c in seen if c.kind == "note"],
                 review=coach_review.build(db, now.astimezone(sched.tz), lambda pid: _color(colors, pid), focus))
 
 
