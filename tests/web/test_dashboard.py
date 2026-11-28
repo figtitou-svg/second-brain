@@ -25,14 +25,14 @@ def test_late_task_comes_first():
     n = dashboard.pick_nudge(NOW, score(slipping=[tile("Rapport", "repoussée 3 fois", "a"),
                                                   tile("CV", "en retard depuis lun. 23/11", "b")]),
                              [ring(True, "rien depuis 9 jours")], [tile("x", "")], 1)
-    assert "CV" in n.text and n.buttons[0] == ("▶ Maintenant", "nudgego:b")
+    assert "CV" in n.text and n.buttons[0] == ("Maintenant", "nudgego:b")
 
 
 def test_stalled_project_then_streak_then_pushed():
     n = dashboard.pick_nudge(NOW, score(), [ring(True, "rien depuis 9 jours.")], [], 0)
     assert n.text == "Stage : rien depuis 9 jours." and n.link == ("Voir le projet", "/projets/p1")
     n = dashboard.pick_nudge(NOW, score(streak=4), [ring()], [tile("Maths", "", "m")], 2)
-    assert "série de 4 jours" in n.text and n.buttons == [("▶ Je m'y mets", "nudgego:m")]
+    assert "série de 4 jours" in n.text and n.buttons == [("Je m'y mets", "nudgego:m")]
     assert dashboard.pick_nudge(NOW.replace(hour=10), score(streak=4), [], [tile("M", "", "m")], 2) is None
     n = dashboard.pick_nudge(NOW, score(kept=1, pushed=4), [], [tile("M", "", "m")], 0)
     assert "4 blocs repoussés pour 1 tenu." in n.text
@@ -83,5 +83,6 @@ def test_home_page_shows_dashboard_sections():
         _left, day, right = (page.split(f'class="{k}"')[1] for k in ("ck-left", "ck-day", "ck-right"))
         assert "Info DS" in right and 'data-feed="' in right and "résumé du jour" in right
         assert 'class="gcol' in day and 'data-ws="' in day            # la journée en colonne, glissable
-        assert "+ Ajouter" in page and 'class="vstrip"' not in page
+        assert 'data-jbar' in page and 'class="vstrip"' not in page          # la barre « Dis-moi » remplace « + »
+        assert "jarvis-line" in page
     run(app, scenario)

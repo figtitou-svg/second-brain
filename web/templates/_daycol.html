@@ -1,5 +1,6 @@
 {# Colonne d'un jour (agenda et accueil) : lignes des heures, créneaux positionnés en % de la plage du jour, ligne
-   « maintenant ». Un créneau déplaçable porte data-move (glisser au doigt, dash.js) ; les cours importés sont 🔒. #}
+   « maintenant ». Un créneau déplaçable porte data-move (glisser au doigt, dash.js) ; les cours importés portent un cadenas. #}
+{% from "_icons.html" import ic %}
 {% macro hour_labels(d) %}{% set total = (d.window_end - d.window_start).total_seconds() %}{% set first_h = d.window_start.replace(minute=0, second=0, microsecond=0) %}
 <div class="ghours" aria-hidden="true">
   {% if total > 0 %}{% for i in range(25) %}{% set h = first_h + timedelta(hours=i) %}
@@ -20,7 +21,7 @@
        data-type="{{ 'Tâche planifiée' if it.kind == 'block' else it.title|agenda_label }}" data-kind="{{ it.kind }}" data-block="{{ it.block_id or '' }}" data-task="{{ it.task_id or '' }}"
        data-hide="{{ it.title if it.kind == 'course' and not agenda_recurring(it.title) else '' }}" data-hideone="{{ it.hide_key or '' }}" data-event="{{ it.event_id or '' }}"{% if it.from_mail %} data-mail="1"{% endif %}
        {% if it.move %}data-move="{{ it.move }}" data-start="{{ it.start.astimezone(tz).isoformat() }}" data-end="{{ it.end.astimezone(tz).isoformat() }}"{% endif %}>
-    <span class="time">{{ it.start|hm(tz) }}{% if not it.move %}<span class="lk"> 🔒</span>{% endif %}</span> <span class="name">{{ it.title }}</span>
+    <span class="time">{{ it.start|hm(tz) }}{% if not it.move %}<span class="lk" title="Cours de l'école : masquable, pas déplaçable">{{ ic("lock") }}</span>{% endif %}</span> <span class="name">{{ it.title }}</span>
     {% if it.move %}<span class="grip" aria-hidden="true"></span>{% endif %}
   </div>
   {% endfor %}

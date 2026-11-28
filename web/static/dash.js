@@ -307,6 +307,56 @@
   }
   document.addEventListener("click", (ev) => { if (ev.target.closest?.("[data-fab]")) openQuick(); });
 
+  // --- barre « Dis-moi » : une phrase, Jarvis s'en occupe (mode Auto, Note, Tâche, RDV) ---------------------------
+  const jbar = document.querySelector("[data-jbar]");
+  const jinput = jbar?.querySelector("input");
+  if (jbar && jinput) {
+    let mode = "";
+    jbar.addEventListener("click", (ev) => {
+      const b = ev.target.closest("[data-mode]");
+      if (!b) return;
+      mode = b.dataset.mode;
+      for (const x of jbar.querySelectorAll("[data-mode]")) x.setAttribute("aria-pressed", String(x === b));
+      jinput.focus();
+    });
+    jbar.addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const text = jinput.value.trim();
+      if (!text || jbar.classList.contains("thinking")) return;
+      jbar.classList.add("thinking");
+      const html = await SB.post("/say", {text: text.startsWith("/") ? text : mode + text});
+      jbar.classList.remove("thinking");
+      if (html === null) return;                    // rien n'est parti : le texte reste dans la barre
+      jinput.value = "";
+      SB.show(html, false, jinput, true);
+      SB.refresh(true);
+    });
+  }
+
+  // --- raccourcis clavier : / ou Ctrl+K = parler à Jarvis ; H accueil, A agenda, T tâches, V à voir, D discussion ---
+  const GO = {h: "/", a: "/agenda", t: "/taches", v: "/a-voir", d: "/discussion"};
+  document.addEventListener("keydown", (ev) => {
+    const typing = ev.target.closest?.("input, textarea, select, [contenteditable]");
+    if (jinput && ((ev.key.toLowerCase() === "k" && (ev.ctrlKey || ev.metaKey)) || (ev.key === "/" && !typing))) {
+      ev.preventDefault();
+      jinput.focus();
+      return;
+    }
+    if (typing) { if (ev.key === "Escape" && ev.target === jinput) jinput.blur(); return; }
+    if (ev.ctrlKey || ev.metaKey || ev.altKey || document.querySelector("dialog[open]")) return;
+    const go = GO[ev.key.toLowerCase()];
+    if (go && location.pathname !== go) location.href = go;
+  });
+
+  // --- allumage : une seule fois par session, jamais si les animations sont réduites -----------------------------
+  try {
+    if (!sessionStorage.getItem("sb-boot") && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      sessionStorage.setItem("sb-boot", "1");
+      document.body.classList.add("boot");
+      setTimeout(() => document.body.classList.remove("boot"), 1600);
+    }
+  } catch (e) { /* stockage indisponible : pas d'allumage */ }
+
   // --- tirer vers le bas en haut de page : rafraîchir -------------------------------------------------------------
   let pull = null, ptr = null;
   document.addEventListener("touchstart", (ev) => {

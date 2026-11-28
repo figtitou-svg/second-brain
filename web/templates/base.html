@@ -4,13 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="csrf" content="{{ csrf }}">
-<meta name="color-scheme" content="dark light">
+<meta name="color-scheme" content="dark">
 <title>{% block title %}Second Brain{% endblock %}</title>
 <link rel="manifest" href="/static/manifest.webmanifest">
 <link rel="icon" href="/static/icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
-<meta name="theme-color" content="#141B2D" media="(prefers-color-scheme: dark)">
-<meta name="theme-color" content="#F4F6FB" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#061019">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Second Brain">
@@ -18,16 +17,19 @@
 <link rel="stylesheet" href="/static/app.css">
 <link rel="stylesheet" href="/static/theme.css">
 <link rel="stylesheet" href="/static/dash.css">
+<link rel="stylesheet" href="/static/jarvis.css">
 </head>
 <body>
+{% include "_icons.html" %}
+{% from "_icons.html" import ic %}
 {% set sections = [
-  (None, [("Accueil", "🏠", "/")]),
-  ("Organisation", [("Agenda", "📅", "/agenda"), ("Focus", "🎯", "/focus"), ("Tâches", "☑️", "/taches"),
-                    ("Projets", "🍩", "/projets"), ("Récap semaine", "📊", "/semaine")]),
-  ("À traiter", [("À voir", "👀", "/a-voir"), ("À trier", "📥", "/a-trier"), ("Infos", "ℹ️", "/infos"),
-                 ("Suggestions", "💡", "/suggestions")]),
-  ("Mémoire", [("Discussion", "💬", "/discussion"), ("Notes et documents", "🗒️", "/notes")]),
-  ("Coulisses", [("Système", "🖥️", "/systeme")]),
+  (None, [("Accueil", "home", "/")]),
+  ("Organisation", [("Agenda", "calendar", "/agenda"), ("Focus", "target", "/focus"), ("Tâches", "tasks", "/taches"),
+                    ("Projets", "layers", "/projets"), ("Récap semaine", "chart", "/semaine")]),
+  ("À traiter", [("À voir", "eye", "/a-voir"), ("À trier", "inbox", "/a-trier"), ("Infos", "info", "/infos"),
+                 ("Suggestions", "bulb", "/suggestions")]),
+  ("Mémoire", [("Discussion", "message", "/discussion"), ("Notes et documents", "file", "/notes")]),
+  ("Coulisses", [("Système", "cpu", "/systeme")]),
 ] %}
 {# pastilles : clé de Views.badges() et libellé lu par les lecteurs d'écran (singulier, pluriel) #}
 {% set counted = {"/a-voir": ("a_voir", "message non lu", "messages non lus"),
@@ -36,9 +38,9 @@
                   "/infos": ("infos", "nouvelle info", "nouvelles infos"),
                   "/taches": ("taches", "tâche ouverte", "tâches ouvertes")} %}
 {% if csrf %}
-<button class="menu-toggle" type="button" aria-controls="nav" aria-expanded="false" aria-label="Ouvrir le menu">☰</button>
+<button class="menu-toggle" type="button" aria-controls="nav" aria-expanded="false" aria-label="Ouvrir le menu">{{ ic("menu") }}</button>
 <nav id="nav" class="nav" aria-label="Sections">
-  <div class="brand">Second Brain</div>
+  <div class="brand"><span class="brand-core" aria-hidden="true"></span>Second Brain</div>
   {% for group, items in sections %}
     {% if group %}<div class="group">{{ group }}</div>{% endif %}
     {% for label, icon, href in items %}
@@ -46,31 +48,30 @@
       {% set here = path == href or (href != "/" and path.startswith(href ~ "/")) %}
       {% set n = badges.get(counted[href][0], 0) if href in counted else 0 %}
       <a class="item{% if here %} current{% endif %}" href="{{ href }}" title="{{ label }}"{% if here %} aria-current="page"{% endif %}>
-        <span class="icon" aria-hidden="true">{{ icon }}</span><span class="label">{{ label }}</span>
+        <span class="icon">{{ ic(icon) }}</span><span class="label">{{ label }}</span>
         {%- if n is number and n > 0 %}<b class="badge" aria-hidden="true">{{ n }}</b><span class="sr-only">({{ n }} {{ counted[href][1] if n == 1 else counted[href][2] }})</span>{% endif %}
         {%- if href == "/projets" and badges.get("projets_alerte") %}<i class="dot" role="img" aria-label="Un projet est signalé"></i>{% endif %}</a>
     {% endfor %}
   {% endfor %}
   <form method="post" action="/logout" class="logout" data-post>
-    <button type="submit" title="Se déconnecter"><span class="icon" aria-hidden="true">⏻</span><span class="label">Se déconnecter</span></button>
+    <button type="submit" title="Se déconnecter"><span class="icon">{{ ic("power") }}</span><span class="label">Se déconnecter</span></button>
   </form>
 </nav>
 <div class="scrim" hidden></div>
 {% endif %}
-<main id="main">{% block main %}{% endblock %}</main>
+<main id="main">{% if csrf and path != "/discussion" %}{% include "_jbar.html" %}{% endif %}{% block main %}{% endblock %}</main>
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 <div id="loading" class="loading" role="progressbar" aria-label="Chargement en cours" hidden></div>
 <div id="offline" class="offline" role="alert" hidden>La page ne joint plus le serveur. Les infos affichées peuvent dater.</div>
 {% if csrf %}
 <nav class="bottom" aria-label="Raccourcis">
-  <a href="/"{% if path == "/" %} aria-current="page"{% endif %}><span aria-hidden="true">🏠</span>Accueil</a>
-  <a href="/agenda"{% if path == "/agenda" %} aria-current="page"{% endif %}><span aria-hidden="true">📅</span>Agenda</a>
-  <a href="/taches"{% if path == "/taches" %} aria-current="page"{% endif %}><span aria-hidden="true">☑️</span>Tâches</a>
+  <a href="/"{% if path == "/" %} aria-current="page"{% endif %}>{{ ic("home") }}Accueil</a>
+  <a href="/agenda"{% if path == "/agenda" %} aria-current="page"{% endif %}>{{ ic("calendar") }}Agenda</a>
+  <a href="/taches"{% if path == "/taches" %} aria-current="page"{% endif %}>{{ ic("tasks") }}Tâches</a>
   {% set nv = badges.get("a_voir", 0) %}
-  <a href="/a-voir"{% if path == "/a-voir" %} aria-current="page"{% endif %}><span aria-hidden="true">👀</span>À voir{% if nv is number and nv > 0 %}<b class="badge" aria-hidden="true">{{ nv }}</b><span class="sr-only">({{ nv }} non lu{{ "s" if nv > 1 }})</span>{% endif %}</a>
+  <a href="/a-voir"{% if path == "/a-voir" %} aria-current="page"{% endif %}>{{ ic("eye") }}À voir{% if nv is number and nv > 0 %}<b class="badge" aria-hidden="true">{{ nv }}</b><span class="sr-only">({{ nv }} non lu{{ "s" if nv > 1 }})</span>{% endif %}</a>
 </nav>
 {% endif %}
-{% if csrf %}<button class="fab" type="button" aria-label="+ Ajouter une note, une tâche ou un rendez-vous" data-fab>+</button>{% endif %}
 <script src="/static/app.js" defer></script>
 <script src="/static/dash.js" defer></script>
 </body>

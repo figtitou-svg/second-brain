@@ -47,7 +47,7 @@ def test_menu_has_no_soon_entries_left_and_new_links():
         assert "bientôt" not in page and 'aria-current="page"' in page
         assert re.findall(r'href="([^"]+)"[^>]*aria-current="page"', page) == ["/a-trier"]
         bottom = page.split('class="bottom"')[1]                     # barre basse : « À voir » remplace la Discussion
-        assert re.findall(r'href="([^"]+)"', bottom) == ["/", "/agenda", "/taches", "/a-voir"]
+        assert re.findall(r'<a href="([^"]+)"', bottom) == ["/", "/agenda", "/taches", "/a-voir"]
         notif = await (await c.get("/notifications")).text()
         assert re.findall(r'href="([^"]+)"[^>]*aria-current="page"', notif) == []   # ancien journal, hors menu
     run(app, scenario)

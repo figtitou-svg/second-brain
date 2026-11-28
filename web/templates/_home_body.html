@@ -1,4 +1,6 @@
 {% from "_daycol.html" import hour_labels, day_column %}
+{% from "_icons.html" import ic %}
+{% set FICON = {"alerte": "alert", "rappel": "clock", "agenda": "calendar", "info": "pin", "bilan": "chart", "autre": "message"} %}
 {% if not home %}
 <p class="error" role="alert">Cette section est indisponible pour le moment.</p>
 {% else %}
@@ -6,33 +8,36 @@
    journée ; droite : ce qui demande l'attention et le résumé du jour). Sur téléphone, les colonnes s'empilent. #}
 <div class="cockpit">
 <header class="ck-head">
-  <h1>{{ home.now|fr_day }}</h1><span class="muted ck-clock">{{ home.now.strftime("%Hh%M") }}</span>
+  <h1>{{ home.now|fr_day }} <span class="ck-clock">{{ home.now.strftime("%Hh%M") }}</span></h1>
+  {% if jarvis %}<p class="jarvis-line">{{ jarvis }}</p>{% endif %}
   {% if alerts %}
-  <a class="alertpill" href="/systeme" role="alert">⚠️ <b>{{ alerts[0].label }} : problème</b>{% if alerts|length > 1 %} <span>+{{ alerts|length - 1 }}</span>{% endif %}{% if alerts[0].why %}<small> · {{ alerts[0].why }}</small>{% endif %} ›</a>
+  <a class="alertpill" href="/systeme" role="alert">{{ ic("alert") }}<b>{{ alerts[0].label }} : problème</b>{% if alerts|length > 1 %} <span>+{{ alerts|length - 1 }}</span>{% endif %}{% if alerts[0].why %}<small>{{ alerts[0].why }}</small>{% endif %}</a>
   {% endif %}
-  <button type="button" class="ck-add" data-fab aria-label="+ Ajouter une note, une tâche ou un rendez-vous">+ Ajouter</button>
 </header>
 
 {# --- gauche : maintenant, puis priorités (ou la revue du soir après 21 h) --- #}
 <div class="ck-left">
   {% set c = home.now_card %}
   {% if c %}
-  <article class="now" style="--c: {{ c.color }}">
+  <article class="now reactor-card" style="--c: {{ c.color }}">
     {% set total = c.total_minutes if c.current else 60 %}
     {% set frac = (c.minutes_left / total) if total else 0 %}
     {% set what = 'restantes' if c.current else 'avant le début' %}
-    <svg class="ring" viewBox="0 0 74 74" role="img" aria-label="{{ c.minutes_left }} minutes {{ what }}" data-total="{{ total }}" data-what="{{ what }}">
-      <circle cx="37" cy="37" r="31" class="track"/>
-      {% if c.minutes_left > 0 %}<circle cx="37" cy="37" r="31" class="arc" pathLength="100" stroke-dasharray="100" stroke-dashoffset="{{ (100 - ([frac, 1]|min) * 100)|round(1) }}"/>{% endif %}
-      <text x="37" y="40" class="big" aria-hidden="true" data-countdown>{{ c.minutes_left }}</text>
-      <text x="37" y="54" class="small" aria-hidden="true">min</text>
+    {# le réacteur : graduations, anneau du temps restant, minutes au centre #}
+    <svg class="ring reactor" viewBox="0 0 100 100" role="img" aria-label="{{ c.minutes_left }} minutes {{ what }}" data-total="{{ total }}" data-what="{{ what }}">
+      <circle cx="50" cy="50" r="46" class="ticks" pathLength="240"/>
+      <circle cx="50" cy="50" r="39" class="track"/>
+      {% if c.minutes_left > 0 %}<circle cx="50" cy="50" r="39" class="arc" pathLength="100" stroke-dasharray="100" stroke-dashoffset="{{ (100 - ([frac, 1]|min) * 100)|round(1) }}"/>{% endif %}
+      <circle cx="50" cy="50" r="31" class="inner"/>
+      <text x="50" y="54" class="big" aria-hidden="true" data-countdown>{{ c.minutes_left }}</text>
+      <text x="50" y="68" class="small" aria-hidden="true">min</text>
     </svg>
     <div class="what">
       {% set today = home.now.date() %}
       <div class="muted">{% if c.current %}Maintenant{% elif c.start.astimezone(home.now.tzinfo).date() == today %}À {{ c.start.strftime("%Hh%M") }}{% else %}Bientôt{% endif %}</div>
       <div class="title">{{ c.title }}</div>
       {% if c.next_title and c.next_start and c.next_start.astimezone(home.now.tzinfo).date() == today %}<div class="muted next">Ensuite {{ c.next_start.strftime("%Hh%M") }} · {{ c.next_title }}</div>{% endif %}
-      {% if c.current and c.block_id %}<div class="actions"><button type="button" data-cb="ok:{{ c.block_id }}">Fait</button><button type="button" data-cb="rep:{{ c.block_id }}">Reporter</button></div>{% endif %}
+      {% if c.current and c.block_id %}<div class="actions"><button type="button" class="primary" data-cb="ok:{{ c.block_id }}">{{ ic("check") }}Fait</button><button type="button" data-cb="rep:{{ c.block_id }}">{{ ic("later") }}Reporter</button></div>{% endif %}
     </div>
   </article>
   {% else %}
@@ -41,7 +46,7 @@
 
   {% if home.review %}{% set rv = home.review %}
   <section class="review ck-scroll" aria-labelledby="rv-h">
-    <h2 id="rv-h">🌙 Revue du soir <span class="muted">· 2 minutes</span></h2>
+    <h2 id="rv-h">{{ ic("moon") }}Revue du soir <span class="muted">2 minutes</span></h2>
     {% if rv.pending %}
     <p class="muted">Ce qui était prévu aujourd'hui :</p>
     <ul class="rvlist">{% for b in rv.pending %}
@@ -62,21 +67,21 @@
   <section class="ck-prio" aria-labelledby="prio-h">
     <h2 id="prio-h" class="ck-h">Priorités</h2>
     <article class="prio-card first" style="--c: {{ f.color }}">
-      <p class="prio-kicker">👉 Si tu ne fais qu'une chose</p>
+      <p class="prio-kicker">Si tu ne fais qu'une chose</p>
       <p class="prio-domain"><span class="dot" aria-hidden="true"></span>{{ f.domain }}</p>
       <h3 class="prio-title"><a href="/taches/{{ f.task_id }}">{{ f.title }}</a> <span class="muted">· {{ f.dur }}</span></h3>
       {% if f.why %}<p class="prio-why muted">{{ f.why }}</p>{% endif %}
       <div class="row-actions">
-        <button type="button" class="primary" data-cb="nudgego:{{ f.task_id }}" aria-label="Je m'y mets : {{ f.title }}">▶ Je m'y mets</button>
-        <button type="button" data-cb="td:{{ f.task_id }}" aria-label="Fait : {{ f.title }}">✅</button>
-        <button type="button" data-cb="tpo:{{ f.task_id }}" aria-label="Demain : {{ f.title }}">📅</button>
+        <button type="button" class="primary" data-cb="nudgego:{{ f.task_id }}" aria-label="Je m'y mets : {{ f.title }}">{{ ic("play") }}Je m'y mets</button>
+        <button type="button" data-cb="td:{{ f.task_id }}" aria-label="Fait : {{ f.title }}" title="Fait">{{ ic("check") }}</button>
+        <button type="button" data-cb="tpo:{{ f.task_id }}" aria-label="Demain : {{ f.title }}" title="Demain">{{ ic("later") }}</button>
       </div>
     </article>
     {% if home.focus|length > 1 %}
     <ol class="ck-next ck-scroll" start="2">{% for f in home.focus[1:] %}
       <li style="--c: {{ f.color }}">
         <a href="/taches/{{ f.task_id }}"><span class="dot" aria-hidden="true"></span><span class="t">{{ f.title }}</span><small class="muted">{{ f.domain }}{% if f.dur %} · {{ f.dur }}{% endif %}</small></a>
-        <button type="button" class="icon-btn" data-cb="nudgego:{{ f.task_id }}" aria-label="Je m'y mets : {{ f.title }}">▶</button>
+        <button type="button" class="icon-btn" data-cb="nudgego:{{ f.task_id }}" aria-label="Je m'y mets : {{ f.title }}" title="Je m'y mets">{{ ic("play") }}</button>
       </li>{% endfor %}
     </ol>
     {% endif %}
@@ -102,7 +107,7 @@
 <div class="ck-right">
   {% if home.nudge %}{% set n = home.nudge %}
   <aside class="nudge t-{{ n.tone }}" aria-label="Rappel du coach">
-    <p><span aria-hidden="true">💬</span> {{ n.text }}</p>
+    <p>{{ n.text }}</p>
     {% if n.buttons or n.link %}<div class="row-actions">
       {% for label, cb in n.buttons %}<button type="button"{% if loop.first %} class="primary"{% endif %} data-cb="{{ cb }}">{{ label }}</button>{% endfor %}
       {% if n.link %}<a class="button" href="{{ n.link[1] }}">{{ n.link[0] }}</a>{% endif %}
@@ -118,7 +123,7 @@
       {% for i in home.inbox %}{% set flat = i.buttons|sum(start=[]) %}
       <li class="feedcard k-{{ i.kind }} unread" data-feed="{{ i.id }}">
         <details>
-          <summary><span class="ficon" aria-hidden="true">{{ i.icon }}</span><span class="ftitle">{{ i.title }}</span>
+          <summary><span class="ficon">{{ ic(FICON.get(i.kind, "message")) }}</span><span class="ftitle">{{ i.title }}</span>
             <time class="ftime muted" datetime="{{ i.at.isoformat() }}">{{ i.at.strftime("%Hh%M") }}</time><i class="fdot" role="img" aria-label="non lu"></i></summary>
           <div class="fbody">
             <div class="ntext">{{ i.text|tg }}</div>
@@ -127,14 +132,14 @@
         </details>
       </li>{% endfor %}
       {% for v in home.fresh_notes %}
-      <li class="feedcard k-note"><a class="fnote" href="{{ v.href }}"><span class="ficon" aria-hidden="true">🗒️</span><span class="ftitle">{{ v.title }}</span><small class="ftime muted">note</small></a></li>
+      <li class="feedcard k-note"><a class="fnote" href="{{ v.href }}"><span class="ficon">{{ ic("file") }}</span><span class="ftitle">{{ v.title }}</span><small class="ftime muted">note</small></a></li>
       {% endfor %}
     </ol>
     {% else %}<p class="muted ck-empty">Rien de nouveau. 👌</p>{% endif %}
   </section>
 
   <section class="brief" aria-labelledby="brief-h">
-    <h2 id="brief-h" class="ck-h"><span>📰 Le résumé du jour</span></h2>
+    <h2 id="brief-h" class="ck-h"><span>Le résumé du jour</span></h2>
     {% if home.brief and home.brief.lines %}
     <ul>{% for line in home.brief.lines %}<li>{{ line }}</li>{% endfor %}</ul>
     <p class="muted src">Écrit par l'IA d'après {{ home.brief.sources|join(", ") }}</p>

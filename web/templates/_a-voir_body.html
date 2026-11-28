@@ -1,5 +1,7 @@
 {# Fil « À voir » : un message du bot par carte (type, titre, heure, point « non lu ») ; le texte complet et ses
    boutons s'ouvrent au toucher (ce qui le marque lu). Glisser vers la droite : lu. Texte filtré par tg. #}
+{% from "_icons.html" import ic %}
+{% set FICON = {"alerte": "alert", "rappel": "clock", "agenda": "calendar", "info": "pin", "bilan": "chart", "autre": "message"} %}
 <div class="feed-head">
   <div class="switch" role="group" aria-label="Filtre">
     <a href="/a-voir?filtre=nonlus"{% if feed.filtre == "nonlus" %} aria-current="true"{% endif %}>Non lus{% if feed.unread %} · {{ feed.unread }}{% endif %}</a>
@@ -14,7 +16,7 @@
   <li class="feedcard k-{{ i.kind }}{% if not i.read %} unread{% endif %}" data-feed="{{ i.id }}"{% if not i.read %} data-swipe data-swipe-done="read:{{ i.id }}" data-swipe-yes="✓ Lu" data-swipe-yes-go="✓ Relâche : lu"{% endif %}>
     <details>
       <summary>
-        <span class="ficon" aria-hidden="true">{{ i.icon }}</span>
+        <span class="ficon">{{ ic(FICON.get(i.kind, "message")) }}</span>
         <span class="ftitle">{{ i.title }}</span>
         <time class="ftime muted" datetime="{{ i.at.isoformat() }}">{{ i.at|hm }}{% if not i.delivered %} · ⚠ non reçu{% endif %}</time>
         {% if not i.read %}<i class="fdot" role="img" aria-label="non lu"></i>{% endif %}

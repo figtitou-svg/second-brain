@@ -189,6 +189,7 @@ class Home:
     day: object = None                                # DayView : la journée en colonne (cockpit)
     inbox: list = field(default_factory=list)         # feed.FeedItem non lus (colonne « À voir »)
     fresh_notes: list = field(default_factory=list)   # dashboard.VCard : notes des dernières 48 h
+    left_today: int = 0                               # blocs de tâches encore à venir aujourd'hui
     review: object = None                             # review.Review : revue du soir (après 21 h)
 
 
@@ -326,7 +327,7 @@ def build_home(db: Database, sched, agenda: AgendaCache, now: datetime, notes=No
                 Counters(len(open_tasks), overdue, suggestions), score,
                 nudge=dashboard.pick_nudge(now, score, rings, focus, left_today),
                 seen=seen, unread=feed.unread(db, now), brief=the_brief, day=today,
-                inbox=unread_items[:20], fresh_notes=[c for c in seen if c.kind == "note"],
+                inbox=unread_items[:20], fresh_notes=[c for c in seen if c.kind == "note"], left_today=left_today,
                 review=coach_review.build(db, now.astimezone(sched.tz), lambda pid: _color(colors, pid), focus))
 
 

@@ -108,24 +108,58 @@ def pick_nudge(now: datetime, score, rings, focus, blocks_left_today: int) -> Nu
     late = next((s for s in slipping if s.why.startswith("en retard")), None)
     if late:
         return Nudge(f"« {late.title} » est {late.why}. On s'y met 25 minutes maintenant ?", "warn",
-                     [("▶ Maintenant", f"nudgego:{late.task_id}"), ("📅 Demain", f"tpo:{late.task_id}")])
+                     [("Maintenant", f"nudgego:{late.task_id}"), ("Demain", f"tpo:{late.task_id}")])
     stalled = next((r for r in rings or [] if r.alert), None)
     if stalled:
         line = (stalled.alert_line or "il n'avance plus").rstrip(".")
         return Nudge(f"{stalled.name} : {line}.", "warn", link=("Voir le projet", f"/projets/{stalled.project_id}"))
     streak = getattr(score, "streak", 0) or 0
     if streak > 0 and now.hour >= 18 and blocks_left_today > 0 and focus:
-        return Nudge(f"🔥 Ta série de {streak} jour{'s' if streak > 1 else ''} est en jeu : "
+        return Nudge(f"Ta série de {streak} jour{'s' if streak > 1 else ''} est en jeu : "
                      f"tiens encore ton prochain bloc aujourd'hui.", "push",
-                     [("▶ Je m'y mets", f"nudgego:{focus[0].task_id}")])
+                     [("Je m'y mets", f"nudgego:{focus[0].task_id}")])
     kept, pushed = getattr(score, "kept", 0) or 0, getattr(score, "pushed", 0) or 0
     if pushed >= 3 and pushed > kept:
         return Nudge(f"Cette semaine : {pushed} blocs repoussés pour {kept} tenu{'s' if kept > 1 else ''}. "
                      f"Garde au moins le prochain, même court.", "push",
-                     [("▶ Je m'y mets", f"nudgego:{focus[0].task_id}")] if focus else [])
+                     [("Je m'y mets", f"nudgego:{focus[0].task_id}")] if focus else [])
     again = next((s for s in slipping if s.why.startswith("repoussée")), None)
     if again:
         return Nudge(f"« {again.title} » a été {again.why}. La couper en plus petit, ou la faire demain matin ?",
-                     "calm", [("📅 Demain", f"tpo:{again.task_id}")],
+                     "calm", [("Demain", f"tpo:{again.task_id}")],
                      link=("Ouvrir la tâche", f"/taches/{again.task_id}"))
     return None
+
+
+def _plural(n: int, one: str, many: str) -> str:
+    return f"{n} {one if n == 1 else many}"
+
+
+def greeting(now: datetime) -> str:
+    h = now.hour
+    return "Bonjour" if 5 <= h < 12 else "Bon après-midi" if h < 18 else "Bonsoir" if h < 23 else "Bonne nuit"
+
+
+def jarvis_line(home, alerts) -> str:
+    """La phrase de Jarvis en tête de l'accueil : ce qui compte maintenant, en une phrase simple."""
+    parts: list[str] = []
+    if alerts:
+        parts.append(f"{alerts[0].label} est en panne")
+    c = getattr(home, "now_card", None)
+    if c is not None and c.current:
+        parts.append(f"tu es sur « {c.title} » encore {_plural(c.minutes_left, 'minute', 'minutes')}")
+    elif c is not None and c.start.astimezone(home.now.tzinfo).date() == home.now.date():
+        parts.append(f"prochain créneau : « {c.title} » à {c.start.astimezone(home.now.tzinfo):%Hh%M}")
+    left = getattr(home, "left_today", 0) or 0
+    if left > (1 if c is not None else 0):
+        parts.append(f"{_plural(left, 'bloc reste', 'blocs restent')} aujourd'hui")
+    if getattr(home, "review", None) is not None:
+        parts.append("c'est l'heure de la revue du soir")
+    unread = getattr(home, "unread", 0) or 0
+    if unread:
+        parts.append(f"{_plural(unread, 'message', 'messages')} à voir")
+    head = greeting(home.now)
+    if not parts:
+        return f"{head}. Rien ne presse : c'est le moment d'avancer sur ta priorité."
+    body = parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + " et " + parts[-1]
+    return f"{head}. {body[0].upper()}{body[1:]}."

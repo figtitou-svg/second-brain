@@ -1,0 +1,254 @@
+/* web/static/jarvis.css — habillage « Jarvis » : affichage tête haute holographique, toujours sombre.
+   Chargée en dernier : redéfinit les jetons (couleurs, rayons) puis l'apparence des blocs.
+
+   Sens des couleurs (le même partout) :
+     holo  #5BDCFF  ce que Jarvis t'affiche : infos, liens, focus, le temps qui passe
+     ambre #FFB547  ce qui attend une action de toi : bouton principal, non lu, à faire
+     signal #FF5468 ce qui est en panne ou en retard
+   Forme : cadres à crochets d'angle (pas de cartes arrondies identiques) ; un seul élément marquant, le réacteur. */
+
+@font-face{font-family:"Chakra Petch";font-weight:500;font-display:swap;src:url(/static/fonts/chakra-500.woff2) format("woff2")}
+@font-face{font-family:"Chakra Petch";font-weight:600;font-display:swap;src:url(/static/fonts/chakra-600.woff2) format("woff2")}
+@font-face{font-family:"Chakra Petch";font-weight:700;font-display:swap;src:url(/static/fonts/chakra-700.woff2) format("woff2")}
+
+:root{
+  --abyss:#061019;--hull:#0A1B29;--hull-2:#0E2436;--trame:#17384F;
+  --holo:#5BDCFF;--holo-soft:rgba(91,220,255,.38);--holo-faint:rgba(91,220,255,.10);
+  --amber:#FFB547;--signal:#FF5468;--ice:#DCF3FF;--mist:#8FB0C3;
+  --tech:"Chakra Petch","Atkinson Hyperlegible",system-ui,sans-serif;
+  --jbar-h:58px;
+  /* jetons des feuilles précédentes, ramenés au thème */
+  --bg:var(--abyss);--card:var(--hull);--line:var(--trame);--text:var(--ice);--muted:var(--mist);
+  --alert:var(--signal);--alert-text:#FF8E9B;--accent:var(--holo);--nav:#050D15;--radius:3px;
+  --glass:var(--hull);--glass-strong:var(--hull);--glass-line:var(--holo-faint);--glass-shadow:0 0 0 transparent;
+  --grad:var(--holo);--on-grad:var(--abyss);--bg-from:var(--abyss);--bg-to:var(--abyss);
+  --halo-1:transparent;--halo-2:transparent;--tint:12%;--halo:0%;
+  color-scheme:dark;
+}
+
+/* --- fond : abysse, trame très discrète, une lueur en haut --------------------------------------------------- */
+html{background:var(--abyss)}
+body{color:var(--ice);background:
+  radial-gradient(900px 480px at 72% -12%,rgba(91,220,255,.09),transparent 65%),
+  linear-gradient(rgba(91,220,255,.03) 1px,transparent 1px) 0 0/100% 32px,
+  linear-gradient(90deg,rgba(91,220,255,.03) 1px,transparent 1px) 0 0/32px 100%,
+  var(--abyss);background-attachment:fixed}
+body::before{display:none}
+
+/* --- typographie : Chakra Petch pour ce qui se lit d'un coup d'œil (titres, chiffres, heures, boutons) -------- */
+h1,h2,h3,.title,.big,.mid,.rank,.brand,.counters b,.dayname,.ck-h,.gday,.ghours,.ck-clock,.ftime,.time,
+.prio-title,.rtitle,.pc-name,.gname,.sec-h,button,.button,.pill,.switch a,.chips a,.item .label,.bottom a{font-family:var(--tech)}
+h1{font-weight:600;letter-spacing:.01em}
+h2{font-weight:500;letter-spacing:.02em}
+.muted{color:var(--mist)}
+a{color:var(--holo)}
+::selection{background:rgba(91,220,255,.35);color:#fff}
+
+/* --- icônes au trait --------------------------------------------------------------------------------------------- */
+.ic{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;
+  vertical-align:-4px}
+button .ic,.button .ic{width:18px;height:18px;margin-right:6px}
+button.icon-btn .ic,.row-actions button[title] .ic:only-child{margin-right:0}
+
+/* --- cadres à crochets d'angle (les blocs qui contiennent quelque chose) --------------------------------------- */
+.card,.rowcard,.pcard,.phead,.sgroup,.empty-state,.empty-day,.now,.prio-card,.review,.nudge,.brief,.ck-inbox .feed,
+.toast,.sheet,.wday,.recap>*,.login,.feed-head+.feed,.counters>div{
+  --bk:var(--holo-soft);
+  background:
+    linear-gradient(var(--bk),var(--bk)) left top/14px 1px,linear-gradient(var(--bk),var(--bk)) left top/1px 14px,
+    linear-gradient(var(--bk),var(--bk)) right top/14px 1px,linear-gradient(var(--bk),var(--bk)) right top/1px 14px,
+    linear-gradient(var(--bk),var(--bk)) left bottom/14px 1px,linear-gradient(var(--bk),var(--bk)) left bottom/1px 14px,
+    linear-gradient(var(--bk),var(--bk)) right bottom/14px 1px,linear-gradient(var(--bk),var(--bk)) right bottom/1px 14px,
+    rgba(10,27,41,.86);
+  background-repeat:no-repeat;
+  box-shadow:inset 0 0 0 1px rgba(91,220,255,.07);
+  border-radius:2px;-webkit-backdrop-filter:none;backdrop-filter:none}
+/* ce qui porte la couleur d'un projet garde son liseré à gauche */
+.rowcard,.taskcard,.prio-card,.agenda-list li{border-left:3px solid var(--c)}
+.taskcard{background-color:transparent}
+
+/* --- boutons : contour fin ; le bouton principal (ton action) en ambre -------------------------------------------- */
+button,a.button,.pill,.arrow{border-radius:2px;border:1px solid var(--trame);background:rgba(10,27,41,.9);color:var(--ice);
+  font-weight:600;letter-spacing:.02em;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+button:not(:disabled):hover,a.button:hover,.pill:hover,.arrow:hover{border-color:var(--holo-soft);color:#fff;box-shadow:0 0 0 1px var(--holo-faint)}
+.primary,button.primary,.row-actions .primary,.toolbar .primary,.composer button[type="submit"],.review .wide{
+  background:var(--amber);border-color:var(--amber);color:#1C1406}
+.primary:not(:disabled):hover,button.primary:not(:disabled):hover{background:#FFC772;border-color:#FFC772;color:#1C1406}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,[tabindex]:focus-visible{
+  outline:2px solid var(--holo);outline-offset:2px}
+input,select,textarea{background:rgba(6,16,25,.9);border:1px solid var(--trame);border-radius:2px;color:var(--ice)}
+.switch{border-color:var(--trame);border-radius:2px}
+.switch a{color:var(--mist)}
+.switch a[aria-current]{background:var(--holo);color:var(--abyss)}
+.chips a{border-radius:2px;border-color:var(--trame);background:rgba(10,27,41,.9)}
+.chips a[aria-current="true"]{background:var(--holo);border-color:var(--holo);color:var(--abyss)}
+
+/* --- menu ------------------------------------------------------------------------------------------------------- */
+.nav{background:#050D15;box-shadow:inset -1px 0 0 var(--holo-faint);-webkit-backdrop-filter:none;backdrop-filter:none}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.04em;color:var(--ice)}
+.brand-core{width:14px;height:14px;border-radius:50%;border:2px solid var(--holo);box-shadow:0 0 10px var(--holo),inset 0 0 6px var(--holo)}
+.group{color:#5E7F93;font-family:var(--tech);letter-spacing:.04em}
+.item{border-radius:2px;color:var(--mist)}
+a.item:hover{color:var(--ice);background:rgba(91,220,255,.05)}
+.item.current{background:rgba(91,220,255,.09);color:var(--holo);box-shadow:inset 2px 0 0 var(--holo)}
+.nav .badge,.bottom .badge{background:var(--amber);color:#1C1406;font-family:var(--tech)}
+.nav .dot{background:var(--signal)}
+.menu-toggle{background:rgba(6,16,25,.9);border-color:var(--trame)}
+.menu-toggle .ic{width:22px;height:22px;vertical-align:middle}
+.bottom{background:rgba(5,13,21,.96);box-shadow:inset 0 1px 0 var(--holo-faint);border-top:0}
+.bottom a{gap:3px;font-size:12px;color:var(--mist)}
+.bottom a .ic{width:22px;height:22px}
+.bottom [aria-current]{color:var(--holo)}
+.logout button{background:transparent}
+
+/* --- barre « Dis-moi » ------------------------------------------------------------------------------------------- */
+.jbar{position:sticky;top:8px;z-index:30;display:flex;align-items:center;gap:8px;margin:0 0 14px;padding:6px 6px 6px 14px;
+  min-height:var(--jbar-h);background:rgba(5,13,21,.94);border:1px solid rgba(91,220,255,.30);border-radius:2px;
+  box-shadow:inset 0 0 24px rgba(91,220,255,.06)}
+.jbar:focus-within{border-color:var(--holo);box-shadow:0 0 0 3px rgba(91,220,255,.14),inset 0 0 24px rgba(91,220,255,.08)}
+.jdot{flex:none;width:10px;height:10px;border-radius:50%;background:var(--holo);box-shadow:0 0 10px var(--holo)}
+.jbar.thinking .jdot{animation:jpulse .9s ease-in-out infinite}
+@keyframes jpulse{50%{opacity:.25;transform:scale(.7)}}
+.jbar input{flex:1;min-width:0;min-height:44px;padding:0 4px;background:transparent;border:0;color:var(--ice);font-size:16px}
+.jbar input:focus-visible{outline:0}
+.jbar input::placeholder{color:#6A8A9D}
+.jmodes{display:flex;gap:2px;flex:none}
+.jmodes button{min-height:36px;padding:0 10px;font-size:13px;border-color:transparent;background:transparent;color:var(--mist)}
+.jmodes button[aria-pressed="true"]{background:var(--holo-faint);border-color:var(--holo-soft);color:var(--holo)}
+.jkey{flex:none;min-width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--trame);
+  border-radius:2px;color:var(--mist);font:600 12px var(--tech)}
+.jsend{flex:none;width:44px;min-height:44px;padding:0;background:var(--holo);border-color:var(--holo);color:var(--abyss)}
+.jsend .ic{margin:0}
+.jsend:not(:disabled):hover{background:#8CE8FF;color:var(--abyss)}
+
+/* --- accueil ---------------------------------------------------------------------------------------------------- */
+.ck-head{gap:4px 16px}
+.ck-head h1{font-size:22px}
+.ck-clock{color:var(--holo);font-weight:500;margin-left:6px}
+.jarvis-line{flex:1 1 100%;order:3;margin:0;max-width:72ch;font-size:15px;line-height:1.45;color:var(--ice);
+  padding-left:12px;box-shadow:inset 2px 0 0 var(--holo)}
+.alertpill{border-radius:2px;background:rgba(255,84,104,.14);box-shadow:inset 0 0 0 1px var(--signal);gap:8px}
+.alertpill .ic{color:var(--signal);width:18px;height:18px}
+.alertpill small{color:var(--mist)}
+.ck-h{font-family:var(--tech);color:var(--mist);font-size:13px;letter-spacing:.03em}
+.ck-h a,.linkbtn{color:var(--holo)}
+/* le réacteur : graduations, anneau du temps restant, cœur */
+.reactor-card{align-items:center}
+.reactor,.cockpit .now .reactor{width:120px;height:120px;flex:none}
+.reactor .ticks{fill:none;stroke:var(--holo-soft);stroke-width:3.2;stroke-dasharray:.7 3.3}
+.reactor .track{fill:none;stroke:rgba(91,220,255,.12);stroke-width:5}
+.reactor .arc{stroke:var(--holo);stroke-width:5;filter:drop-shadow(0 0 3px rgba(91,220,255,.7))}
+.reactor .inner{fill:rgba(91,220,255,.05);stroke:rgba(91,220,255,.28);stroke-width:.6}
+.reactor .big{font:700 26px var(--tech);fill:var(--ice)}
+.reactor .small{font:500 8px var(--tech);fill:var(--mist);letter-spacing:.08em}
+.cockpit .now .title{font:600 18px/1.25 var(--tech);color:var(--ice)}
+.cockpit .now .actions button{min-height:40px}
+.prio-card{background-color:rgba(10,27,41,.86)}
+.prio-card.first{border-left-color:var(--amber);box-shadow:inset 0 0 0 1px rgba(255,181,71,.18)}
+.prio-kicker{color:var(--amber);text-transform:none;letter-spacing:.01em;font:600 13px var(--tech)}
+.prio-title a{color:var(--ice)}
+.ck-next li{border-radius:2px;background:rgba(10,27,41,.7);box-shadow:inset 3px 0 0 var(--c),inset 0 0 0 1px var(--holo-faint)}
+.ck-next .t{font-family:var(--tech);font-weight:600}
+.nudge,.cockpit .nudge{border-left:3px solid var(--amber)}
+.nudge.t-warn,.nudge.t-push{box-shadow:inset 0 0 0 1px rgba(255,181,71,.16)}
+.nudge p{color:var(--ice)}
+.ck-inbox .feed{padding:4px}
+.feedcard{border-radius:2px;background:transparent;box-shadow:none;border-bottom:1px solid var(--holo-faint)}
+.feedcard:last-child{border-bottom:0}
+.feed-head+.feed .feedcard{background:transparent}
+.feedcard .ficon{color:var(--holo)}
+.feedcard .ficon .ic{width:18px;height:18px}
+.feedcard.k-alerte{box-shadow:inset 3px 0 0 var(--signal)}
+.feedcard.k-alerte .ficon{color:var(--signal)}
+.feedcard.k-note .ficon{color:#7BE0B8}
+.feedcard.unread .ftitle{color:var(--ice)}
+.fdot{background:var(--amber);box-shadow:0 0 6px rgba(255,181,71,.7)}
+.count{background:var(--amber);color:#1C1406;border-radius:2px;font-family:var(--tech)}
+.brief li{padding-left:12px;box-shadow:inset 2px 0 0 var(--holo-soft)}
+.review{border-left:3px solid var(--holo)}
+.review h2 .ic{margin-right:8px;color:var(--holo)}
+.rvchoices button{border-left-color:var(--c)}
+
+/* --- agenda ----------------------------------------------------------------------------------------------------- */
+.gcol{border-radius:2px;background:rgba(10,27,41,.55);box-shadow:inset 0 0 0 1px var(--holo-faint)}
+.gcol.today{box-shadow:inset 0 0 0 1px var(--holo-soft),0 0 18px rgba(91,220,255,.06)}
+.gline{border-top-color:rgba(91,220,255,.08)}
+.ghours span{color:#6A8A9D}
+.gday>a{border-radius:2px}
+.gday.today>a{background:var(--holo);color:var(--abyss)}
+.ghead{background:rgba(6,16,25,.95)}
+.slot{border-radius:2px;color:var(--ice);border-left:3px solid var(--c);background:rgba(10,27,41,.9);
+  background:color-mix(in srgb,var(--c) 24%,var(--hull))}
+.slot.course,.slot.event{background:color-mix(in srgb,var(--c) 30%,var(--hull))}
+.slot .time{color:var(--mist)}
+.slot.lifted{box-shadow:0 0 0 1px var(--holo),0 12px 30px rgba(0,0,0,.55)}
+.dragtag{background:var(--holo);color:var(--abyss);border-radius:2px;font-family:var(--tech)}
+.gcol.droptarget{box-shadow:inset 0 0 0 2px var(--holo)}
+.chip{border-radius:2px;background:color-mix(in srgb,var(--c) 18%,var(--hull))}
+.agenda-list li{border-radius:2px;background:color-mix(in srgb,var(--c) 12%,var(--hull))}
+
+/* --- bandeau, fiches, discussion, divers ---------------------------------------------------------------------- */
+.toast{color:var(--ice)}
+.sheet{color:var(--ice);border:0;border-radius:2px}
+.sheet .sheet-close{border-radius:2px}
+.sheet::backdrop{background:rgba(2,6,10,.7)}
+.loading{background:var(--holo-faint)}.loading::before{background:var(--holo)}
+.offline{background:var(--signal)}
+.thread .said{background:var(--holo);color:var(--abyss);border-radius:2px 14px 2px 14px}
+.thread .reply{background:rgba(10,27,41,.9);border-radius:14px 2px 14px 2px;box-shadow:inset 0 0 0 1px var(--holo-faint)}
+.composer{background:transparent}
+.composer input{border-radius:2px}
+.tgroup summary{border-bottom-color:var(--holo-faint)}
+.tag{border-radius:2px}
+.gauge,.gbar,.bars .lane{background:rgba(91,220,255,.1)}
+.track{stroke:rgba(91,220,255,.12)}
+.lvl{border-radius:2px}
+.lvl-focus{background:var(--amber);border-color:var(--amber);color:#1C1406}
+
+/* --- toujours sombre : on annule les ajustements prévus pour le mode clair ------------------------------------- */
+@media (prefers-color-scheme: light){
+  .title,.tgroup .gname,.pc-name,.step.current .stitle,.sgroup .gname{color:inherit}
+  .seg,.legend i{filter:none}
+  .arc{stroke:var(--c)}.reactor .arc{stroke:var(--holo)}
+  .bars .fill,.gbar i,.tgroup .dot{background:var(--c)}
+  .bars .fill,.chip,.slot,.rowcard,.tgroup summary{border-left-color:var(--c)}
+}
+
+/* --- téléphone : la barre « Dis-moi » se pose en bas, au-dessus des onglets -------------------------------------- */
+@media (max-width:699px){
+  .jbar{position:fixed;top:auto;left:8px;right:8px;bottom:calc(62px + env(safe-area-inset-bottom));margin:0;
+    padding:4px 4px 4px 12px;min-height:52px;flex-wrap:wrap}
+  .jkey{display:none}
+  .jmodes{display:none;order:3;flex:1 1 100%;padding:2px 0 4px}
+  .jbar:focus-within .jmodes{display:flex}
+  .jmodes button{flex:1}
+  main{padding-bottom:calc(140px + env(safe-area-inset-bottom))}
+  .toast{bottom:calc(126px + env(safe-area-inset-bottom))}
+}
+/* ordinateur : le cockpit tient sous la barre */
+@media (min-width:1100px){
+  .cockpit{height:calc(100dvh - 36px - var(--jbar-h) - 14px)}
+  .toast{bottom:24px}
+}
+@media (min-width:1100px) and (max-height:820px){.cockpit .now .reactor{width:96px;height:96px}}
+
+/* --- allumage (une fois par session) : les cadres s'allument, le réacteur se remplit ------------------------- */
+@media (prefers-reduced-motion:no-preference){
+  body.boot .cockpit>*,body.boot main>section,body.boot .jbar{animation:boot-in .55s cubic-bezier(.2,.8,.2,1) backwards}
+  body.boot .ck-left{animation-delay:.08s}body.boot .ck-day{animation-delay:.16s}body.boot .ck-right{animation-delay:.24s}
+  body.boot .reactor .arc{animation:boot-arc 1.1s cubic-bezier(.3,.7,.2,1) .2s backwards}
+  body.boot .reactor .ticks{animation:boot-spin 1.1s cubic-bezier(.3,.7,.2,1) backwards;transform-origin:center}
+}
+@keyframes boot-in{from{opacity:0;transform:translateY(6px);filter:brightness(1.8)}}
+@keyframes boot-arc{from{stroke-dashoffset:100}}
+@keyframes boot-spin{from{transform:rotate(-120deg);opacity:0}}
+.sprite{position:absolute;width:0;height:0;overflow:hidden}
+/* listes de tâches et cartes : un seul liseré (la couleur du projet), pas de cadre de couleur complet */
+.rowcard,.rowcard.top,.rowcard.overdue{border:0;border-left:3px solid var(--c)}
+.rowcard.top{box-shadow:inset 0 0 0 1px rgba(91,220,255,.07),inset 4px 0 12px -6px var(--c)}
+.rowcard.overdue .due{color:var(--signal)}
+.lead-kicker,.stephead .sh-num{text-transform:none;letter-spacing:.01em;font-family:var(--tech)}
+.logout button{border:0;background:transparent;justify-content:flex-start;color:var(--mist)}
+.logout button:hover{color:var(--ice)}
+/* ce qui flotte au-dessus du contenu reste opaque */
+.toast,.sheet{background-color:#0B1D2C}

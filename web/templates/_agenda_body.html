@@ -46,7 +46,7 @@
     {% for d in days %}{{ day_column(d, agenda.today, agenda.now) }}{% endfor %}
   </div>
 </div>
-<p class="muted ghint">Reste appuyé sur un créneau pour le déplacer · touche un espace vide pour ajouter un rendez-vous · 🔒 cours de l'école (masquables seulement)</p>
+<p class="muted ghint">Reste appuyé sur un créneau pour le déplacer · touche un espace vide pour ajouter un rendez-vous · le cadenas marque les cours de l'école (masquables seulement)</p>
 
 {% if agenda.n == 1 %}{% set v = agenda.view %}
 <section class="dayside" aria-labelledby="prog-h"><h3 id="prog-h">Au programme</h3>

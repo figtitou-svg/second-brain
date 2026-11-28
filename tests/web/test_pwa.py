@@ -46,7 +46,7 @@ def test_head_tags_on_login_and_pages_and_public_files():
                            'apple-mobile-web-app-capable', 'name="mobile-web-app-capable"',
                            'apple-mobile-web-app-title', 'apple-mobile-web-app-status-bar-style'):
                 assert needle in html, needle
-            assert html.count('name="theme-color"') == 2
+            assert html.count('name="theme-color"') == 1          # thème Jarvis : toujours sombre
     run(app, scenario)
 
     async def public(c):                              # sans connexion

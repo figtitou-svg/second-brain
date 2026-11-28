@@ -693,7 +693,7 @@ def test_refreshed_fragments_keep_the_focus_anchors_of_the_page():
             page = await (await c.get(url)).text()
             frag = await (await c.get(f"/fragment{url}")).text()
             assert re.search(rf'<section id="{sid}" data-refresh="/fragment{url}', page), url
-            assert re.search(r"<main[^>]*>\s*(<p[^>]*>.*?</p>\s*)?<h1>", page, re.S), url
+            assert re.search(r"<main[^>]*>\s*(<form class=\"jbar\".*?</form>\s*)?(<p[^>]*>.*?</p>\s*)?<h1>", page, re.S), url
             cbs = re.findall(r'data-cb="([^"]+)"', frag)
             section = page.split(f'<section id="{sid}"')[1]
             assert (cbs or sid == "taches") and cbs == re.findall(r'data-cb="([^"]+)"', section), url    # mêmes boutons, même ordre

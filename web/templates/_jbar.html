@@ -1,0 +1,17 @@
+{# Barre « Dis-moi » : une phrase, Jarvis s'en occupe (même chemin que la Discussion). Le mode préfixe la commande :
+   Auto (Jarvis décide), Note (/note), Tâche (/task), Rendez-vous (/rdv). Raccourci : / ou Ctrl+K. #}
+{% from "_icons.html" import ic %}
+<form class="jbar" data-jbar aria-label="Parler à Jarvis">
+  <span class="jdot" aria-hidden="true"></span>
+  <label class="sr-only" for="jbar-text">Dis-moi quoi faire</label>
+  <input id="jbar-text" name="text" autocomplete="off" enterkeyhint="send"
+         placeholder="Dis-moi quoi faire : « dentiste jeudi 14h », « revoir le chap. 3 »…">
+  <div class="jmodes" role="group" aria-label="Ce que tu ajoutes">
+    <button type="button" data-mode="" aria-pressed="true" title="Jarvis décide">Auto</button>
+    <button type="button" data-mode="/note " aria-pressed="false">Note</button>
+    <button type="button" data-mode="/task " aria-pressed="false">Tâche</button>
+    <button type="button" data-mode="/rdv " aria-pressed="false">RDV</button>
+  </div>
+  <kbd class="jkey" title="Raccourci clavier">/</kbd>
+  <button type="submit" class="jsend" aria-label="Envoyer à Jarvis">{{ ic("send") }}</button>
+</form>
