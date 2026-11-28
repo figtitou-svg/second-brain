@@ -81,3 +81,16 @@ def test_record_failure_warns_once_per_hour(caplog, tmp_path):
         for _ in range(3):
             log.record(Run("x", datetime.now().astimezone(), 1.0, True))
     assert len([r for r in caplog.records if r.name == "runlog"]) == 1
+
+
+def test_harmless_telegram_errors_are_not_outages(tmp_path):
+    import json
+    import health
+    assert health.harmless(Exception("Query is too old and response timeout expired or query id is invalid"))
+    assert not health.harmless(TimeoutError("timed out"))
+    p = tmp_path / "health.json"
+    p.write_text(json.dumps({"bot": {"fails": 3, "alerted_at": None, "last": "BadRequest : Query is too old"},
+                             "gmail": {"fails": 2, "alerted_at": None, "last": "TimeoutError : x"}}), encoding="utf-8")
+    h = health.Health(lambda t, b=None: None, path=p)
+    states = {c.component: c.ok for c in h.snapshot()}
+    assert states["bot"] is True and states["gmail"] is False

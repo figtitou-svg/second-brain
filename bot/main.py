@@ -71,13 +71,16 @@ def build_application(config: Config, service: BotService | None = None) -> Any:
     app.add_handler(CallbackQueryHandler(h.callback))  # garde d'identité dans h.callback
 
     async def on_error(update: Any, context: Any) -> None:
+        import health
+        if health.harmless(context.error):   # clic trop ancien, etc. : l'action est faite, rien à signaler
+            log.info("Telegram : %s (sans conséquence)", context.error)
+            return
         log.error("erreur handler", exc_info=context.error)
         msg = getattr(update, "effective_message", None)
         if msg is not None:  # jamais de silence : on dit ce qui a échoué
             import html
             err = context.error
             try:  # les pannes répétées déclenchent une alerte (avec délai anti-spam)
-                import health
                 health.report_exception("bot", err)
             except Exception:  # noqa: BLE001
                 pass

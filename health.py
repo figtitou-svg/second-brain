@@ -67,6 +67,16 @@ def describe(exc: BaseException) -> tuple[str, str, int]:
     return ("", f"{name} : {text[:160]}", 2)
 
 
+# erreurs Telegram sans conséquence : clic sur un bouton trop ancien, message déjà identique. L'action demandée
+# est faite ; seul l'accusé de réception est refusé. Ce n'est pas une panne.
+HARMLESS = ("query is too old", "query id is invalid", "message is not modified")
+
+
+def harmless(exc_or_text: object) -> bool:
+    text = str(exc_or_text).lower()
+    return any(h in text for h in HARMLESS)
+
+
 class Health:
     def __init__(self, notify: Callable[[str, Any], None], path: Path = STATE, threshold: int = 2,
                  cooldown_hours: float = 6, now_fn: Callable[[], datetime] | None = None) -> None:
@@ -79,6 +89,10 @@ class Health:
             self._state: dict[str, dict] = json.loads(path.read_text(encoding="utf-8"))
         except Exception:
             self._state = {}
+        # une ancienne « panne » qui n'en était pas une (voir HARMLESS) ne reste pas affichée
+        stale = [k for k, v in self._state.items() if isinstance(v, dict) and harmless(v.get("last", ""))]
+        for k in stale:
+            del self._state[k]
 
     def _save(self) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
