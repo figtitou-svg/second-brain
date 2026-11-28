@@ -6,7 +6,7 @@ import shutil
 import threading
 import time
 from collections import OrderedDict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -139,6 +139,7 @@ class ServiceRow:
     history: list[bool]             # 24 derniers passages, du plus ancien au plus récent
     trace: str                      # trace du dernier échec, "" sinon
     can_run: bool                   # le planificateur connaît ce service (bouton « Relancer »)
+    history_at: list[datetime] = field(default_factory=list)   # heure de chaque passage de `history`, même ordre
 
 
 @dataclass(frozen=True)
@@ -176,7 +177,8 @@ def system_view(components: list, runlog: RunLog | None, next_runs: dict[str, da
             reason=(c.last_error or "") if ko else "", since=since, fails=c.fails,
             last_run=last.get(c.component) or (runs[0] if runs else None), last_ok=c.last_ok,
             next_run=next_runs.get(c.component), history=[r.ok for r in reversed(runs[:24])],
-            trace=trace or "", can_run=c.component in next_runs))
+            trace=trace or "", can_run=c.component in next_runs,
+            history_at=[r.started for r in reversed(runs[:24])]))
     rows.sort(key=lambda r: (r.state != "ko", r.label.lower()))
     cutoff = now - timedelta(days=7)
     recent = [i for i in incidents(all_runs) if i.end is None or i.start >= cutoff][:20]

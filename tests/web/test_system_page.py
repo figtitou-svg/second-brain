@@ -112,6 +112,8 @@ def test_system_page_shows_failure_story():
     assert "accès refusé" in page and "3 échecs" in page and "1 h 40" in page   # incident clos : 200 -> 100 min = 1 h 40
     assert "Rien à signaler" not in page and "Quotas IA" in page and "<b>Groq</b>" in page
     assert "Disque" in page
+    when = ago(50).strftime("%Hh%M")
+    assert f'title="{when} · échec"' in page and ' · réussi"' in page   # heure de chaque case
 
 
 def test_system_page_without_incident_says_so():

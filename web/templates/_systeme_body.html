@@ -27,7 +27,7 @@
         {% if s.can_run %}<button type="button" class="svc-run" data-run="{{ s.key }}">{{ ic("play") }} Relancer maintenant</button>{% endif %}
       </div>
       {% if s.next_run %}<p class="muted svc-next">Prochain passage à {{ when(s.next_run) }}</p>{% endif %}
-      {% if s.history %}<div class="hist" role="img" aria-label="{{ s.history | length }} derniers passages">{% for ok in s.history %}<i class="{{ 'ok' if ok else 'ko' }}"></i>{% endfor %}</div>{% endif %}
+      {% if s.history %}<div class="hist" role="img" aria-label="{{ s.history | length }} derniers passages">{% for ok in s.history %}<i class="{{ 'ok' if ok else 'ko' }}" title="{{ when(s.history_at[loop.index0]) | trim }} · {{ 'réussi' if ok else 'échec' }}"></i>{% endfor %}</div>{% endif %}
       {% if s.state == "ko" %}
       <div class="svc-why">
         <p>{{ s.reason or "Raison inconnue." }}</p>
