@@ -97,3 +97,13 @@ def incidents(runs: list[Run]) -> list[Incident]:
             del open_[run.component]
     out += [Incident(c, s, None, n, why) for c, (s, n, why) in open_.items()]
     return sorted(out, key=lambda i: _utc(i.start), reverse=True)
+
+
+def open_runlog(path: Path = Path("data") / "runs.sqlite") -> RunLog | None:
+    """Ouvre le journal ; s'il est inutilisable, None (les tâches tournent quand même, sans journal)."""
+    try:
+        return RunLog(path)
+    except Exception:  # noqa: BLE001
+        import logging
+        logging.getLogger("runlog").warning("journal des passages indisponible", exc_info=True)
+        return None

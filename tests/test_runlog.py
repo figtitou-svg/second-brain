@@ -61,3 +61,11 @@ def test_old_runs_are_purged(tmp_path):
     rl.record(Run("gmail", old, 1.0, True))
     rl.record(Run("gmail", datetime.now(timezone.utc), 1.0, True))
     assert len(rl.recent()) == 1
+
+
+def test_open_runlog_returns_none_when_unopenable(tmp_path):
+    from runlog import open_runlog
+    blocker = tmp_path / "file"
+    blocker.write_text("x")
+    assert open_runlog(blocker / "sub" / "runs.sqlite") is None
+    assert open_runlog(tmp_path / "ok.sqlite") is not None
