@@ -356,12 +356,12 @@ def test_system_component_states_are_honest():
     async def scenario(c):
         await login(c)
         page = await (await c.get("/systeme")).text()
-        items = {li.split("</span> ")[1].split("</span>")[0]: li
-                 for li in page.split('<ul class="components">')[1].split("</ul>")[0].split("<li ")[1:]}
-        assert "⚪" in items["Drive"] and "✅" not in items["Drive"] and "pas encore lancé" in items["Drive"]
-        assert "✅" in items["Agenda"] and "OK à" in items["Agenda"]
-        assert "❌" in items["Gmail"] and "(1 échec)" in items["Gmail"] and "délai dépassé" in items["Gmail"]
-        assert "❌" in items["Groq"] and "(3 échecs)" in items["Groq"] and "None" not in items["Groq"]
+        items = {li.split('<strong class="svc-name">')[1].split("</strong>")[0]: li
+                 for li in page.split('<ul class="services">')[1].split("</ul>")[0].split("<li ")[1:]}
+        assert 'svc idle' in items["Drive"] and "pas encore lancé" in items["Drive"] and "svc ok" not in items["Drive"]
+        assert "svc ko" in items["Gmail"] and "1 échec" in items["Gmail"] and "délai dépassé" in items["Gmail"]
+        assert "svc ko" in items["Groq"] and "None" not in items["Groq"]
+        assert "3 échecs" in items["Groq"] and "2 services en panne : Gmail, Groq." in page
     run(app, scenario)
 
 

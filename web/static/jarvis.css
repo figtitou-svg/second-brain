@@ -252,3 +252,30 @@ a.item:hover{color:var(--ice);background:rgba(91,220,255,.05)}
 .logout button:hover{color:var(--ice)}
 /* ce qui flotte au-dessus du contenu reste opaque */
 .toast,.sheet{background-color:#0B1D2C}
+
+/* --- page Système : verdict, services, ce qui s'est passé ------------------------------------------------------ */
+.sys-head .verdict{display:flex;align-items:center;gap:8px;margin:0 0 4px;font-size:18px}
+.sys-head.ok .ic{color:var(--holo)}.sys-head.ko .ic{color:var(--signal)}.sys-head.ko .verdict{color:var(--alert-text)}
+.sys-line{margin:0;font-family:var(--tech);font-size:13px}
+.services,.story{list-style:none;padding:0;margin:0}
+.svc{padding:10px 0;border-bottom:1px solid var(--line)}.svc:last-child{border-bottom:0}
+.svc-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.svc-name{flex:1 1 140px;min-width:0}
+.svc-state{font-size:14px}
+.lamp{flex:none;width:10px;height:10px;border-radius:50%;background:var(--mist);box-shadow:0 0 0 2px rgba(143,176,195,.2)}
+.svc.ok .lamp{background:var(--holo);box-shadow:0 0 8px var(--holo)}
+.svc.ko .lamp{background:var(--signal);box-shadow:0 0 8px var(--signal)}
+.svc-run{min-height:44px;padding:0 12px;display:inline-flex;align-items:center;gap:6px;font-size:14px}
+.svc-run .ic{width:16px;height:16px}
+.svc-next{margin:2px 0 0;font-size:13px}
+.hist{display:flex;gap:2px;margin-top:6px;overflow:hidden}
+.hist i{flex:none;width:8px;height:14px;border-radius:1px;background:var(--mist)}
+.hist i.ok{background:var(--holo)}.hist i.ko{background:var(--signal)}
+.svc-why{margin-top:8px;padding-left:10px;box-shadow:inset 2px 0 0 var(--signal)}
+.svc-why p{margin:0 0 4px;overflow-wrap:anywhere}
+.trace summary{cursor:pointer;color:var(--holo);min-height:32px;display:flex;align-items:center}
+.trace pre{margin:4px 0 0;padding:8px;max-height:260px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;
+  background:rgba(91,220,255,.06);border:1px solid var(--line);font:12px/1.4 var(--tech);color:var(--ice)}
+.story li{display:flex;flex-direction:column;gap:2px;padding:8px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.story li.now strong{color:var(--alert-text)}
+.errors li .trace{margin-top:4px}

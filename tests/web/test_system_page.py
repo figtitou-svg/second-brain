@@ -1,6 +1,7 @@
 """Page Système : relance d'une tâche de fond."""
 from __future__ import annotations
 
+import logging
 from types import SimpleNamespace
 
 from bot.fakes import FakeCoach, FakeMemory, FakeRouter
@@ -61,3 +62,90 @@ def test_run_now_needs_csrf():
         await login(c)
         return (await c.post("/systeme/relancer", data={"component": "mail"})).status
     assert run(app, scenario) == 403 and calls == []
+
+
+# --- page refaite : verdict, services, ce qui s'est passé, traces ------------------------------------------------
+from datetime import datetime, timedelta  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+from health import TZ, ComponentState  # noqa: E402
+from runlog import Run, RunLog  # noqa: E402
+
+
+def story_app(runs, components, next_runs=None, errors=None):
+    log = RunLog(Path(":memory:"))
+    for r in runs:
+        log.record(r)
+    deps = server.Deps(
+        svc=BotService(FakeCoach([]), FakeMemory(), FakeRouter("x"), 42),
+        home=lambda: None, machine=system.machine, errors=errors or system.ErrorLog(),
+        components=lambda: components, quota=lambda: "<b>Groq</b> 3/10", runlog=log,
+        next_runs=(lambda: next_runs) if next_runs is not None else None, run_now=lambda key: None)
+    return server.create_app(deps, PASSWORD, "0" * 64, clock=lambda: 1_800_000_000.0)
+
+
+def fetch(app, url):
+    async def scenario(c):
+        await login(c)
+        r = await c.get(url)
+        return r.status, await r.text()
+    return run(app, scenario)
+
+
+def ago(minutes):
+    return datetime.now(TZ) - timedelta(minutes=minutes)
+
+
+def test_system_page_shows_failure_story():
+    runs = [Run("mail", ago(300), 1.0, True), Run("mail", ago(200), 5.0, False, "", "délai dépassé", "TimeoutError: x"),
+            Run("mail", ago(190), 5.0, False, "", "délai dépassé", "TimeoutError: x"),
+            Run("mail", ago(180), 5.0, False, "", "délai dépassé", "TimeoutError: x"),
+            Run("mail", ago(100), 1.0, True, "3"),
+            Run("cal", ago(50), 2.0, False, "", "accès refusé", "PermissionError: nope")]
+    comps = [ComponentState("mail", "Mail INSA", True, ago(100), 0, None),
+             ComponentState("cal", "Agenda", False, None, 1, "accès refusé")]
+    status, page = fetch(story_app(runs, comps, {"mail": None, "cal": None}), "/systeme")
+    assert status == 200
+    assert "1 service en panne : Agenda." in page
+    assert "en cours" in page and "Détail technique" in page and "PermissionError: nope" in page
+    assert 'data-run="cal"' in page and 'data-run="mail"' in page and "Relancer maintenant" in page
+    assert "accès refusé" in page and "3 échecs" in page and "1 h 40" in page   # incident clos : 200 -> 100 min = 1 h 40
+    assert "Rien à signaler" not in page and "Quotas IA" in page and "<b>Groq</b>" in page
+    assert "Disque" in page
+
+
+def test_system_page_without_incident_says_so():
+    comps = [ComponentState("mail", "Mail INSA", True, ago(5), 0, None)]
+    status, page = fetch(story_app([Run("mail", ago(5), 1.0, True)], comps, {}), "/systeme")
+    assert "Tout fonctionne." in page and "Rien à signaler ces 7 derniers jours." in page
+    assert "data-run" not in page   # le planificateur ne le connaît pas : pas de bouton
+
+
+def test_system_page_escapes_and_truncates_traces():
+    trace = "<script>alert(1)</script>" + "x" * 10_000 + "FIN"
+    errors = system.ErrorLog()
+    errors.handle(logging.makeLogRecord({"name": "t", "levelno": 40, "levelname": "ERROR",
+                                         "msg": "<b>boum</b>", "exc_text": "<script>y</script>"}))
+    runs = [Run("mail", ago(10), 1.0, False, "", "<i>raison</i>", trace)]
+    comps = [ComponentState("mail", "Mail <u>INSA</u>", False, None, 1, "<i>raison</i>")]
+    _, page = fetch(story_app(runs, comps, {"mail": None}, errors), "/systeme")
+    main = page.split("<main", 1)[1].split("</main>", 1)[0]
+    assert "<script" not in main and "&lt;b&gt;boum&lt;/b&gt;" in main and "<u>" not in main
+    shown = main.split("<pre", 1)[1].split("</pre>", 1)[0]
+    assert "FIN" in shown and len(shown) <= 4200 and "alert(1)" not in shown   # la fin est gardée, 4 000 car. au plus
+
+
+def test_system_fragment_refreshes():
+    comps = [ComponentState("mail", "Mail INSA", True, ago(5), 0, None)]
+    status, frag = fetch(story_app([Run("mail", ago(5), 1.0, True)], comps, {"mail": None}), "/fragment/systeme")
+    assert status == 200 and "<html" not in frag and "Tout fonctionne." in frag
+    _, page = fetch(story_app([], comps, {}), "/systeme")
+    assert 'id="systeme"' in page and 'data-refresh="/fragment/systeme"' in page
+
+
+def test_system_fragment_needs_login():
+    app = story_app([], [], {})
+
+    async def scenario(c):
+        return (await c.get("/fragment/systeme", allow_redirects=False)).status
+    assert run(app, scenario) == 302

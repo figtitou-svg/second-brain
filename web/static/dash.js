@@ -386,4 +386,15 @@
     }
     ptr.classList.remove("on");
   });
+
+  // --- page Système : « Relancer maintenant » -----------------------------------------------------------------------
+  document.addEventListener("click", async (ev) => {
+    const btn = ev.target.closest?.("[data-run]");
+    if (!btn || btn.disabled) return;
+    btn.disabled = true;
+    const html = await SB.post("/systeme/relancer", {component: btn.dataset.run});
+    if (html !== null) SB.show(html);
+    setTimeout(() => SB.refresh(true), 8000);   // le temps que la tâche se termine
+    setTimeout(() => { btn.disabled = false; }, 8000);
+  });
 })();

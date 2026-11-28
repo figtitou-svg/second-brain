@@ -23,7 +23,8 @@ from markupsafe import Markup   # dépendance de Jinja2
 
 from bot.handlers import COMMANDS, BotService, Reply
 from coach import agenda_rules, fmt
-from web import actions, dashboard
+from health import TZ
+from web import actions, dashboard, system
 from web.data import clean_query
 
 log = logging.getLogger("web.server")
@@ -164,6 +165,9 @@ def create_app(deps: Deps, password: str, secret: str, clock: Callable[[], float
     env.filters["fr_day_short"] = fmt.day_short                          # « mar. 27 oct. »
     env.filters["dur"] = fmt.dur                                         # « 2 h 30 »
     env.filters["hm"] = _hm
+    env.globals["TZ"] = TZ                                              # affichage des heures en Europe/Paris
+    env.filters["ts"] = lambda epoch: f"{datetime.fromtimestamp(epoch, TZ):%d/%m %Hh%M}"   # « 28/11 14h05 »
+    env.globals["now"] = lambda: datetime.now(TZ)
     env.globals["agenda_legend"] = [(agenda_rules.LABELS[k], v) for k, v in agenda_rules.COLORS.items()]
     env.globals["agenda_recurring"] = agenda_rules.is_recurring
     env.filters["agenda_label"] = lambda title: agenda_rules.LABELS[agenda_rules.kind_of(title)]  # « TD », « Sport »…
@@ -337,11 +341,16 @@ def create_app(deps: Deps, password: str, secret: str, clock: Callable[[], float
         """Le fil seul : l'onglet qui revient (ou se reconnecte) y prend les messages du bot manqués."""
         return page("_thread_body.html", request, exchanges=discussion.items())
 
+    def system_state() -> system.SystemView:
+        nxt = deps.next_runs() if deps.next_runs is not None else {}
+        return system.system_view(deps.components(), deps.runlog, nxt or {}, deps.errors, deps.machine(),
+                                  deps.quota(), datetime.now(TZ))
+
     async def system_page(request: web.Request) -> web.Response:
-        def gather() -> dict:
-            return {"machine": deps.machine(), "errors": deps.errors.entries()[:20],
-                    "components": deps.components(), "quota": deps.quota()}
-        return await section(request, "system.html", gather, "sys", full_page=True)
+        return await section(request, "system.html", system_state, "sv", full_page=True)
+
+    async def system_fragment(request: web.Request) -> web.Response:
+        return await section(request, "_systeme_body.html", system_state, "sv")
 
     async def say(request: web.Request) -> web.Response:
         text = str((await request.post()).get("text", ""))
@@ -552,6 +561,7 @@ def create_app(deps: Deps, password: str, secret: str, clock: Callable[[], float
         web.get("/", protected(home)), web.get("/fragment/home", protected(home_fragment)),
         web.get("/discussion", protected(discussion_page)), web.get("/systeme", protected(system_page)),
         web.get("/fragment/discussion", protected(discussion_fragment)),
+        web.get("/fragment/systeme", protected(system_fragment)),
         web.post("/say", protected(say)), web.post("/click", protected(click)),
         web.post("/taches/{id}/modifier", protected(edit_task)),
         web.post("/a-voir/lu", protected(mark_read)),

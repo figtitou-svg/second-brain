@@ -1,0 +1,60 @@
+{% from "_icons.html" import ic %}
+{% set m = sv.machine %}
+{% set today = now().date() %}
+{% macro when(dt) %}{% if dt.astimezone(TZ).date() != today %}{{ dt.astimezone(TZ) | fr_day_short }} {% endif %}{{ dt | hm(TZ) }}{% endmacro %}
+{% macro trace_of(text) %}<details class="trace"><summary>Détail technique</summary><pre>{{ text[-4000:] }}</pre></details>{% endmacro %}
+{% set labels = {} %}{% for s in sv.services %}{% set _ = labels.update({s.key: s.label}) %}{% endfor %}
+{% set ko = sv.services | selectattr("state", "equalto", "ko") | list %}
+<section class="card sys-head {{ 'ko' if ko else 'ok' }}">
+  <p class="verdict">{{ ic("alert" if ko else "check") }} <strong>{{ sv.headline }}</strong></p>
+  <p class="muted sys-line">
+    Bot démarré depuis {{ m.bot_uptime_s // 3600 }} h {{ "%02d"|format((m.bot_uptime_s % 3600) // 60) }}
+    {%- if m.mem_total_mb and m.mem_used_mb is not none %} · Mémoire {{ m.mem_used_mb }} / {{ m.mem_total_mb }} Mo{% endif %}
+    · Disque {{ m.disk_used_gb }} / {{ m.disk_total_gb }} Go
+    {%- if m.load1 is not none %} · Charge {{ m.load1 }}{% endif %}</p>
+</section>
+<section class="card"><h2>Services</h2>
+  {% if sv.services %}
+  <ul class="services">{% for s in sv.services %}
+    <li class="svc {{ s.state }}">
+      <div class="svc-row">
+        <span class="lamp" aria-hidden="true"></span>
+        <strong class="svc-name">{{ s.label }}</strong>
+        <span class="svc-state muted">
+          {%- if s.state == "ko" %}en panne
+          {%- elif s.last_run %}{{ "OK" if s.last_run.ok else "échec" }} à {{ when(s.last_run.started) }}{% if s.last_run.result %} · {{ s.last_run.result }}{% endif %}
+          {%- else %}pas encore lancé{% endif %}</span>
+        {% if s.can_run %}<button type="button" class="svc-run" data-run="{{ s.key }}">{{ ic("play") }} Relancer maintenant</button>{% endif %}
+      </div>
+      {% if s.next_run %}<p class="muted svc-next">Prochain passage à {{ when(s.next_run) }}</p>{% endif %}
+      {% if s.history %}<div class="hist" role="img" aria-label="{{ s.history | length }} derniers passages">{% for ok in s.history %}<i class="{{ 'ok' if ok else 'ko' }}"></i>{% endfor %}</div>{% endif %}
+      {% if s.state == "ko" %}
+      <div class="svc-why">
+        <p>{{ s.reason or "Raison inconnue." }}</p>
+        <p class="muted">{% if s.since %}Depuis {{ when(s.since) }} ({{ s.fails }} {{ "échec" if s.fails == 1 else "échecs" }}){% else %}{{ s.fails }} {{ "échec" if s.fails == 1 else "échecs" }}{% endif %}</p>
+        {% if s.trace %}{{ trace_of(s.trace) }}{% endif %}
+      </div>
+      {% endif %}
+    </li>{% endfor %}</ul>
+  {% else %}<p class="muted">Aucun service suivi pour l'instant.</p>{% endif %}
+</section>
+<section class="card"><h2>Ce qui s'est passé</h2>
+  {% if sv.incidents %}
+  <ul class="story">{% for i in sv.incidents %}
+    <li class="{{ 'now' if i.end is none else '' }}">
+      <span class="muted">{{ i.start.astimezone(TZ) | fr_day_short }}</span>
+      <strong>{{ labels.get(i.component, i.component) }}</strong>
+      <span>{{ i.reason or "Raison inconnue." }}</span>
+      <span class="muted">{{ i.start | hm(TZ) }}{% if i.end %} – {{ i.end | hm(TZ) }}{% else %} – en cours{% endif %}
+        · {{ ((((i.end or now()) - i.start).total_seconds() // 60) | int) | dur }} · {{ i.fails }} {{ "échec" if i.fails == 1 else "échecs" }}</span>
+    </li>{% endfor %}</ul>
+  {% else %}<p class="muted">Rien à signaler ces 7 derniers jours.</p>{% endif %}
+</section>
+<section class="card"><h2>Quotas IA du jour</h2><div class="reply">{{ sv.quota | tg }}</div></section>
+<section class="card"><h2>Erreurs récentes</h2>
+  {% if sv.errors %}<ul class="errors">{% for e in sv.errors %}
+    <li><span>{{ e.message }}</span>
+      <span class="muted">{{ e.logger }} · {{ e.count }} fois · première {{ e.first | ts }} · dernière {{ e.last | ts }}</span>
+      {% if e.trace %}{{ trace_of(e.trace) }}{% endif %}</li>{% endfor %}</ul>
+  {% else %}<p class="muted">Aucune erreur depuis le démarrage.</p>{% endif %}
+</section>
