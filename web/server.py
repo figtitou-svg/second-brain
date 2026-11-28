@@ -91,6 +91,12 @@ class Deps:
     quota: Callable[[], str]          # -> HTML Telegram de /quota
     views: Any = None                 # data.Views : pages « Organisation » (None : elles sont indisponibles)
     bus: Any = None                   # live.Bus : le direct (None : pas de flux)
+    runlog: Any = None                # runlog.RunLog : journal des passages (None : pas de journal)
+    next_runs: Callable[[], dict] | None = None   # -> {tâche de fond: prochain passage}
+    run_now: Callable[[str], Any] | None = None   # relance une tâche de fond tout de suite
+
+
+NO_RERUN = "Ce service ne peut pas être relancé."
 
 
 def parse_day(text: str) -> date | None:
@@ -391,6 +397,21 @@ def create_app(deps: Deps, password: str, secret: str, clock: Callable[[], float
         changed()
         return page("_exchange.html", request, ex=actions.Exchange(time.time(), "", [Reply(text)]))
 
+    async def rerun(request: web.Request) -> web.Response:
+        """Page Système : relance tout de suite une tâche de fond connue du planificateur."""
+        form = await request.post()
+        key = str(form.get("component", ""))
+        text = NO_RERUN
+        try:
+            if deps.run_now is not None and deps.next_runs is not None and key in deps.next_runs():
+                await blocking(deps.run_now, key)
+                label = next((c.label for c in deps.components() if c.component == key), key)
+                text = f"Relancé : {label}. Le résultat s'affiche ici dans quelques secondes."
+        except Exception:  # noqa: BLE001 - tâche disparue du planificateur : jamais de trace à l'écran
+            log.exception("relance impossible")
+            text = NO_RERUN
+        return page("_exchange.html", request, ex=actions.Exchange(time.time(), "", [Reply(text)]))
+
     async def mark_read(request: web.Request) -> web.Response:
         """Fil « À voir » : `ids` (« 3,5,8 ») lus, ou tous si `all=1`. Réponse vide (204)."""
         form = await request.post()
@@ -535,6 +556,7 @@ def create_app(deps: Deps, password: str, secret: str, clock: Callable[[], float
         web.post("/taches/{id}/modifier", protected(edit_task)),
         web.post("/a-voir/lu", protected(mark_read)),
         web.post("/agenda/deplacer", protected(move_item)),
+        web.post("/systeme/relancer", protected(rerun)),
         web.get("/events", protected(events)), web.get("/fragment/message/{id}", protected(message_fragment)),
         *[route for name, (full, fragment) in pages.items()
           for route in (web.get(f"/{name}", protected(full)), web.get(f"/fragment/{name}", protected(fragment)))],
