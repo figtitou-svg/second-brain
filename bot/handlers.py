@@ -470,6 +470,10 @@ class BotService:
                 return Reply(self.coach.restore_task(rest))
             if action == "inon":
                 return Reply(self.coach.dismiss_info(rest))
+            if action == "inok":      # info lue : rangée, sans l'apprendre comme « pas utile »
+                return Reply(self.coach.archive_info(rest), [[("↩ Annuler", f"inunok:{rest}")]])
+            if action == "inunok":
+                return Reply(self.coach.unarchive_info(rest))
             if action == "hidec":     # agenda : masquer un cours (toutes ses séances)
                 return Reply(self.coach.hide_course(rest), [[("↩ Annuler", f"unhidec:{rest}")]])
             if action == "unhidec":

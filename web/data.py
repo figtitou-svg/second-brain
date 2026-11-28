@@ -1058,29 +1058,43 @@ class Views:
         proposed = [replace(t, due=local(t.due)) if t.due else t for t in proposed]
         return {"events": events, "tasks": tasks, "proposed": proposed}
 
-    def infos(self, n: object = None) -> dict:
-        """Onglet Infos, la plus récente d'abord ; l'ouvrir les marque comme vues (les nouvelles restent signalées
-        pendant cet affichage)."""
+    def infos(self, n: object = None, cat: object = None) -> dict:
+        """Onglet Infos rangé par urgence (à venir, nouvelles, plus tôt, passées), filtrable par catégorie ; les
+        infos rangées (« C'est noté ») n'y sont pas. L'ouvrir marque les infos affichées comme vues (les nouvelles
+        restent signalées pendant cet affichage)."""
         from coach import infos as info_cases
         n = info_page_size(n)
-        items = self.db.list_infos(n + 1)              # une de plus : sait s'il reste des infos à charger
-        more, items = len(items) > n, items[:n]
+        today = self.now().date()
+        visible = self.db.list_infos(INFO_MAX * 4)       # les plus récentes d'abord
+        cat = cat if isinstance(cat, str) and cat in info_cases.CATEGORIES else None
+        chips = [(c, info_cases.plain_label(c), k) for c in info_cases.CATEGORIES
+                 if (k := sum(1 for i in visible if i.category == c))]
+        mine = [i for i in visible if cat is None or i.category == cat]
+        more, items = len(mine) > n, mine[:n]
         by_source = getattr(self.notes_provider, "by_source", None)
-        rows = []
+        buckets: dict[str, list[dict]] = {"avenir": [], "nouvelles": [], "recentes": [], "passees": []}
         for i in items:
             origin = by_source(i.source_id) if by_source and i.source_id else None
-            at = i.created_at.astimezone(self.sched.tz)
-            rows.append({"id": i.id, "title": i.title, "detail": i.detail, "day": i.day, "at": at, "new": not i.seen,
-                         "origin": origin, "past": i.day is not None and i.day < self.now().date(),
-                         "category": i.category, "important": i.importance >= 3})
-        cases = []                                   # une case par catégorie, dans l'ordre de coach.infos
-        for cat in info_cases.CATEGORIES:
-            mine = [r for r in rows if r["category"] == cat]
-            if mine:
-                cases.append({"key": cat, "label": info_cases.label(cat), "items": mine,
-                              "new": sum(1 for r in mine if r["new"])})
+            row = {"id": i.id, "title": i.title, "detail": i.detail, "day": i.day,
+                   "at": i.created_at.astimezone(self.sched.tz), "new": not i.seen, "origin": origin,
+                   "past": i.day is not None and i.day < today, "category": i.category,
+                   "important": i.importance >= 3, "days_left": (i.day - today).days if i.day else None,
+                   "cat_label": info_cases.plain_label(i.category), "icon": info_cases.ICONS.get(i.category, "info")}
+            if i.day is not None and i.day >= today:
+                buckets["avenir"].append(row)
+            elif not i.seen:
+                buckets["nouvelles"].append(row)
+            elif row["past"]:
+                buckets["passees"].append(row)
+            else:
+                buckets["recentes"].append(row)
+        buckets["avenir"].sort(key=lambda r: r["day"])
+        labels = {"avenir": "À venir", "nouvelles": "Nouvelles", "recentes": "Plus tôt", "passees": "Passées"}
+        groups = [{"key": k, "label": labels[k], "items": rows, "open": k != "passees"}
+                  for k, rows in buckets.items() if rows]
         self.db.mark_infos_seen([i.id for i in items])   # seulement celles affichées
-        return {"items": rows, "cases": cases, "n": n, "more": more, "next": n + INFO_PAGE}
+        return {"groups": groups, "chips": chips, "cat": cat, "n": n, "more": more, "next": n + INFO_PAGE,
+                "total": len(mine)}
 
     def suggestions(self) -> dict:
         return suggestions_view(self.db)

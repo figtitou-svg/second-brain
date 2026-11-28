@@ -609,6 +609,21 @@ def dismiss_info(info_id: str) -> str:
     return text
 
 
+def archive_info(info_id: str) -> str:
+    """« C'est noté » : l'info est rangée (hors de l'onglet et de la pastille), sans compter comme « pas utile »."""
+    info = _need()[0].archive_info(info_id)
+    if info is None:
+        return "Info introuvable."
+    return f"✓ Rangée : « {fmt.esc(info.title)} »."
+
+
+def unarchive_info(info_id: str) -> str:
+    info = _need()[0].archive_info(info_id, on=False)
+    if info is None:
+        return "Info introuvable."
+    return f"↩ « {fmt.esc(info.title)} » est de retour dans les infos."
+
+
 def ignore(task_id: str) -> None:
     _need()[1].drop_task(task_id)
 

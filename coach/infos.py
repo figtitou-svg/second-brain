@@ -24,6 +24,12 @@ MUTE_AFTER = 2            # infos jugées « pas utiles » d'un expéditeur avan
 DEFAULT_SKIP = ("insa-communication",)   # newsletters de l'école
 
 
+# libellés sans emoji (site) et noms d'icônes (web/templates/_icons.html) de chaque case
+PLAIN = {"cours": "Cours & examens", "stages": "Stages & jobs", "admin": "Administratif", "campus": "Vie INSA",
+         "perso": "Perso"}
+ICONS = {"cours": "file", "stages": "target", "admin": "inbox", "campus": "pin", "perso": "info"}
+
+
 def category(raw: object) -> str:
     c = str(raw or "").strip().lower()
     return c if c in CATEGORIES else DEFAULT_CATEGORY
@@ -31,6 +37,10 @@ def category(raw: object) -> str:
 
 def label(cat: str) -> str:
     return CATEGORIES.get(cat, CATEGORIES[DEFAULT_CATEGORY])
+
+
+def plain_label(cat: str) -> str:
+    return PLAIN.get(cat, PLAIN[DEFAULT_CATEGORY])
 
 
 def skipped_sender(sender: str | None) -> bool:

@@ -1,12 +1,12 @@
 {# Infos : à savoir, rien à faire, rangées en cases (cours, stages, admin, campus, perso). Une case avec du nouveau
    est ouverte ; « Nouveau » jusqu'à la première ouverture de l'onglet. « Pas utile » apprend au bot.
    Titres et précisions échappés. #}
-{% if not infos["items"] %}
+{% if not infos.total %}
 <p class="muted empty-state">Aucune info pour l'instant. Les mails qui annoncent un changement sans rien demander arrivent ici.</p>
 {% else %}
-{% for c in infos["cases"] %}
-<details class="tgroup infocase"{% if c.new or loop.first %} open{% endif %}>
-  <summary><span class="gname">{{ c.label }}</span> <span class="muted">{{ c["items"]|length }}</span>{% if c.new %} <span class="tag">{{ c.new }} nouvelle{% if c.new > 1 %}s{% endif %}</span>{% endif %}</summary>
+{% for c in infos.groups %}
+<details class="tgroup infocase"{% if c.open %} open{% endif %}>
+  <summary><span class="gname">{{ c.label }}</span> <span class="muted">{{ c["items"]|length }}</span></summary>
   <ol class="cards infolist">
     {% for i in c["items"] %}
     <li class="rowcard infocard{% if i.new %} new{% endif %}{% if i.past %} past{% endif %}{% if i.important %} important{% endif %}">
@@ -27,5 +27,5 @@
   </ol>
 </details>
 {% endfor %}
-{% if infos.more %}<p class="loadmore"><a class="button" href="/infos?n={{ infos.next }}">Afficher plus d'infos</a></p>{% endif %}
+{% if infos.more %}<p class="loadmore"><a class="button" href="/infos?n={{ infos.next }}{% if infos.cat %}&amp;cat={{ infos.cat }}{% endif %}">Afficher plus d'infos</a></p>{% endif %}
 {% endif %}

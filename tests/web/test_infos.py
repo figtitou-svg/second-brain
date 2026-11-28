@@ -50,10 +50,10 @@ def test_infos_tab_lists_and_marks_seen(env):
     v = data.Views(env, store._need()[1], data.AgendaCache(lambda s, e: []), clock=lambda: NOW)
     assert v.badges()["infos"] == 1
     view = v.infos()
-    first = view["items"]
+    first = [i for g in view["groups"] for i in g["items"]]
     assert first[0]["title"] == "TD de POO annulé mardi" and first[0]["new"] and not first[0]["past"]
-    assert [(c["key"], c["new"]) for c in view["cases"]] == [("cours", 1)]
-    assert v.badges()["infos"] == 0 and not v.infos()["items"][0]["new"]   # vue une fois : plus « Nouveau »
+    assert [(g["key"], len(g["items"])) for g in view["groups"]] == [("avenir", 1)]   # datée du 17 nov.
+    assert v.badges()["infos"] == 0 and not v.infos()["groups"][0]["items"][0]["new"]   # vue une fois : plus « Nouveau »
 
 
 def test_infos_tab_loads_twenty_at_a_time(env):
@@ -62,9 +62,10 @@ def test_infos_tab_loads_twenty_at_a_time(env):
         env.add_info(Info(id=f"p{k}", title=f"Info numéro {k}", category="cours"))
     v = data.Views(env, store._need()[1], data.AgendaCache(lambda s, e: []), clock=lambda: NOW)
     page = v.infos()
-    assert len(page["items"]) == 20 and page["more"] and page["next"] == 40
+    shown = lambda view: [i for g in view["groups"] for i in g["items"]]  # noqa: E731
+    assert len(shown(page)) == 20 and page["more"] and page["next"] == 40
     assert env.unseen_infos() == 25                             # seules les infos affichées sont vues
-    assert len(v.infos("40")["items"]) == 40 and not v.infos("9999")["more"]
+    assert len(shown(v.infos("40"))) == 40 and not v.infos("9999")["more"]
     assert data.info_page_size("abc") == 20 and data.info_page_size("3") == 20
 
 

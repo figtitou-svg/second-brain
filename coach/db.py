@@ -201,6 +201,7 @@ class Database:
                     "ALTER TABLE infos ADD COLUMN importance INTEGER NOT NULL DEFAULT 1",
                     "ALTER TABLE infos ADD COLUMN sender TEXT",
                     "ALTER TABLE infos ADD COLUMN dismissed INTEGER NOT NULL DEFAULT 0",
+                    "ALTER TABLE infos ADD COLUMN archived INTEGER NOT NULL DEFAULT 0",
                     # fil « À voir » du site : message lu ou non (les anciens : réputés lus)
                     "ALTER TABLE notifications_log ADD COLUMN read INTEGER NOT NULL DEFAULT 1",
                     # bloc déplacé à la main dans l'agenda : le bot ne le bouge plus de lui-même
@@ -244,12 +245,12 @@ class Database:
         return Info(id=r["id"], title=r["title"], detail=r["detail"], day=date.fromisoformat(r["day"]) if r["day"] else None,
                     source_id=r["source_id"], created_at=datetime.fromisoformat(r["created_at"]), seen=bool(r["seen"]),
                     category=r["category"], importance=r["importance"], sender=r["sender"],
-                    dismissed=bool(r["dismissed"]))
+                    dismissed=bool(r["dismissed"]), archived=bool(r["archived"]))
 
     def list_infos(self, limit: int = 150) -> list[Info]:
-        """Infos de l'onglet (sans celles jugées « pas utiles »), les plus récentes d'abord."""
+        """Infos de l'onglet (sans celles jugées « pas utiles » ni rangées), les plus récentes d'abord."""
         return [self._info(r) for r in self._query(
-            "SELECT * FROM infos WHERE dismissed = 0 ORDER BY created_at DESC LIMIT ?", (limit,))]
+            "SELECT * FROM infos WHERE dismissed = 0 AND archived = 0 ORDER BY created_at DESC LIMIT ?", (limit,))]
 
     def infos_for(self, source_id: str) -> list[Info]:
         return [self._info(r) for r in self._query("SELECT * FROM infos WHERE source_id=? ORDER BY created_at", (source_id,))]
@@ -263,6 +264,12 @@ class Database:
             return None
         return self._info(self._query("SELECT * FROM infos WHERE id = ?", (info_id,))[0])
 
+    def archive_info(self, info_id: str, on: bool = True) -> Info | None:
+        """« C'est noté » : range l'info (ou la remet si `on` est faux) ; ce n'est pas un « pas utile »."""
+        if not self._exec("UPDATE infos SET archived = ?, seen = 1 WHERE id = ?", (int(on), info_id)).rowcount:
+            return None
+        return self._info(self._query("SELECT * FROM infos WHERE id = ?", (info_id,))[0])
+
     def dismissed_infos(self, limit: int = 12) -> list[Info]:
         return [self._info(r) for r in self._query(
             "SELECT * FROM infos WHERE dismissed = 1 ORDER BY created_at DESC LIMIT ?", (limit,))]
@@ -271,7 +278,7 @@ class Database:
         return self._query("SELECT COUNT(*) AS n FROM infos WHERE dismissed = 1 AND sender = ?", (sender.lower(),))[0]["n"]
 
     def unseen_infos(self) -> int:
-        return self._query("SELECT COUNT(*) AS n FROM infos WHERE seen = 0 AND dismissed = 0")[0]["n"]
+        return self._query("SELECT COUNT(*) AS n FROM infos WHERE seen = 0 AND dismissed = 0 AND archived = 0")[0]["n"]
 
     def mark_infos_seen(self, ids: list[str] | None = None) -> None:
         """Marque vues les infos `ids` (celles affichées) ; toutes si `ids` est None."""

@@ -38,6 +38,7 @@ class Info(BaseModel):
     importance: int = Field(default=2, ge=1, le=3)   # 3 = change ce qu'on fait bientôt, 1 = anecdotique
     sender: str | None = None        # expéditeur du mail : ses infos jugées inutiles l'apprennent au bot
     dismissed: bool = False          # « 👎 Pas utile » : cachée de l'onglet, sert de contre-exemple
+    archived: bool = False           # « C'est noté » : rangée, cachée de l'onglet, sans rien apprendre au bot
 
 
 class Task(BaseModel):
