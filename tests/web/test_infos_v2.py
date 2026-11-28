@@ -56,7 +56,7 @@ def test_infos_grouping_and_archived_hidden():
     assert view["total"] == 7
 
 
-def test_new_group_survives_opening_and_passed_stay_unseen():
+def test_new_group_survives_opening_and_all_shown_are_seen():
     db = Database(":memory:")
     seed(db)
     v = views(db)
@@ -65,7 +65,7 @@ def test_new_group_survives_opening_and_passed_stay_unseen():
     keys = lambda view: {g["key"]: {i["id"] for i in g["items"]} for g in view["groups"]}  # noqa: E731
     assert keys(first) == keys(second) and keys(second)["nouvelles"] == {"fresh", "stage"}
     assert not any(i["new"] for g in second["groups"] for i in g["items"] if g["key"] != "passees")
-    assert db.unseen_infos() == 1                         # « yesterday » : replié, donc jamais marqué vu
+    assert db.unseen_infos() == 0                         # tout ce qui est affiché est vu : la pastille s'éteint
 
 
 def test_empty_groups_are_omitted():

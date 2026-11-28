@@ -1095,8 +1095,7 @@ class Views:
         labels = {"avenir": "À venir", "nouvelles": "Nouvelles", "recentes": "Plus tôt", "passees": "Passées"}
         groups = [{"key": k, "label": labels[k], "items": rows, "open": k != "passees"}
                   for k, rows in buckets.items() if rows]
-        # seulement celles affichées ouvertes : le groupe « Passées » est replié
-        self.db.mark_infos_seen([i.id for i in items if not (i.day is not None and i.day < today)])
+        self.db.mark_infos_seen([i.id for i in items])   # seulement celles affichées
         return {"groups": groups, "chips": chips, "cat": cat, "n": n, "more": more, "next": n + INFO_PAGE,
                 "total": len(mine)}
 
