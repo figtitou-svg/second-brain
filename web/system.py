@@ -7,7 +7,10 @@ import threading
 import time
 from collections import OrderedDict
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 from pathlib import Path
+
+from runlog import Incident, Run, RunLog, incidents
 
 STARTED = time.time()   # démarrage du processus du bot
 
@@ -79,6 +82,7 @@ class ErrorEntry:
     count: int
     first: float
     last: float
+    trace: str = ""
 
 
 class ErrorLog(logging.Handler):
@@ -95,6 +99,14 @@ class ErrorLog(logging.Handler):
             msg = record.getMessage()[:200]
         except Exception:  # noqa: BLE001 - un message mal formé ne doit pas casser la journalisation
             msg = str(record.msg)[:200]
+        trace = ""
+        try:
+            if record.exc_text:
+                trace = record.exc_text
+            elif record.exc_info and record.exc_info[0] is not None:
+                trace = logging.Formatter().formatException(record.exc_info)
+        except Exception:  # noqa: BLE001
+            trace = ""
         key = (record.name, msg)
         with self._mutex:
             e = self._items.pop(key, None)
@@ -102,6 +114,8 @@ class ErrorLog(logging.Handler):
                 e = ErrorEntry(record.name, record.levelname, msg, 0, record.created, record.created)
             e.count += 1
             e.last = record.created
+            if trace:
+                e.trace = trace[-3000:]
             self._items[key] = e
             while len(self._items) > self.limit:
                 self._items.popitem(last=False)
@@ -109,3 +123,62 @@ class ErrorLog(logging.Handler):
     def entries(self) -> list[ErrorEntry]:
         with self._mutex:
             return list(reversed(self._items.values()))   # la plus récemment vue d'abord (l'ordre d'insertion = récence)
+
+
+@dataclass(frozen=True)
+class ServiceRow:
+    key: str
+    label: str
+    state: str                      # "ko" | "ok" | "idle" (aucun passage encore)
+    reason: str                     # raison en clair de la panne, "" si ok
+    since: datetime | None          # début de la panne en cours
+    fails: int
+    last_run: Run | None
+    last_ok: datetime | None
+    next_run: datetime | None
+    history: list[bool]             # 24 derniers passages, du plus ancien au plus récent
+    trace: str                      # trace du dernier échec, "" sinon
+    can_run: bool                   # le planificateur connaît ce service (bouton « Relancer »)
+
+
+@dataclass(frozen=True)
+class SystemView:
+    headline: str
+    services: list[ServiceRow]      # en panne d'abord, puis par libellé
+    incidents: list[Incident]       # 7 derniers jours, le plus récent d'abord, 20 au plus
+    errors: list[ErrorEntry]        # 20 au plus
+    machine: Machine
+    quota: str
+
+
+def _headline(failing: list[str]) -> str:
+    if not failing:
+        return "Tout fonctionne."
+    names = ", ".join(failing)
+    return f"1 service en panne : {names}." if len(failing) == 1 else f"{len(failing)} services en panne : {names}."
+
+
+def system_view(components: list, runlog: RunLog | None, next_runs: dict[str, datetime | None],
+                errors: ErrorLog, machine: Machine, quota: str, now: datetime) -> SystemView:
+    last = runlog.last() if runlog is not None else {}
+    rows: list[ServiceRow] = []
+    all_runs: list[Run] = []
+    for c in components:
+        runs = runlog.recent(c.component, 200) if runlog is not None else []   # le plus récent d'abord
+        all_runs += runs
+        ko = not c.ok
+        since = trace = None
+        if ko:
+            since = next((i.start for i in incidents(runs) if i.end is None), None)
+            trace = next((r.trace for r in runs if not r.ok), "")
+        rows.append(ServiceRow(
+            key=c.component, label=c.label, state="ko" if ko else ("ok" if runs or c.component in last else "idle"),
+            reason=(c.last_error or "") if ko else "", since=since, fails=c.fails,
+            last_run=last.get(c.component) or (runs[0] if runs else None), last_ok=c.last_ok,
+            next_run=next_runs.get(c.component), history=[r.ok for r in reversed(runs[:24])],
+            trace=trace or "", can_run=c.component in next_runs))
+    rows.sort(key=lambda r: (r.state != "ko", r.label.lower()))
+    cutoff = now - timedelta(days=7)
+    recent = [i for i in incidents(all_runs) if i.start >= cutoff][:20]
+    failing = [r.label for r in rows if r.state == "ko"]
+    return SystemView(_headline(failing), rows, recent, errors.entries()[:20], machine, quota)
