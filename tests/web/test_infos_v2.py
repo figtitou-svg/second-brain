@@ -31,6 +31,7 @@ def seed(db):
     add("fresh")
     add("old", seen=True)
     add("gone", day=TODAY - timedelta(days=3), seen=True)
+    add("yesterday", day=TODAY - timedelta(days=1))          # reçue aujourd'hui, datée d'hier : « Passées »
     add("stage", cat="stages")
     add("hidden")
     db.archive_info("hidden")
@@ -39,20 +40,20 @@ def seed(db):
 def test_infos_grouping_and_archived_hidden():
     db = Database(":memory:")
     seed(db)
-    assert db.unseen_infos() == 4            # later, soon, fresh, stage ; "hidden" est rangée
+    assert db.unseen_infos() == 5            # later, soon, fresh, stage, yesterday ; "hidden" est rangée
     view = views(db).infos()
     assert [g["key"] for g in view["groups"]] == ["avenir", "nouvelles", "recentes", "passees"]
     g = {g["key"]: g for g in view["groups"]}
     assert [i["id"] for i in g["avenir"]["items"]] == ["soon", "later"]       # date croissante
     assert [i["days_left"] for i in g["avenir"]["items"]] == [0, 5]
-    assert {i["id"] for i in g["nouvelles"]["items"]} == {"fresh", "stage"}
+    assert {i["id"] for i in g["nouvelles"]["items"]} == {"fresh", "stage"}   # sans date dépassée
     assert [i["id"] for i in g["recentes"]["items"]] == ["old"]
-    assert [i["id"] for i in g["passees"]["items"]] == ["gone"] and g["passees"]["open"] is False
+    assert {i["id"] for i in g["passees"]["items"]} == {"gone", "yesterday"} and g["passees"]["open"] is False
     assert g["avenir"]["label"] == "À venir" and g["passees"]["label"] == "Passées"
     assert all("hidden" != i["id"] for gr in view["groups"] for i in gr["items"])
     fresh = g["nouvelles"]["items"][0]
     assert fresh["days_left"] is None and fresh["cat_label"] and fresh["icon"]
-    assert view["total"] == 6
+    assert view["total"] == 7
 
 
 def test_empty_groups_are_omitted():
@@ -68,10 +69,10 @@ def test_category_filter_and_chips():
     only = v.infos(None, "stages")
     assert only["cat"] == "stages" and [i["id"] for g in only["groups"] for i in g["items"]] == ["stage"]
     chips = {c: (label, n) for c, label, n in only["chips"]}
-    assert chips["cours"][1] == 5 and chips["stages"][1] == 1 and "perso" not in chips
+    assert chips["cours"][1] == 6 and chips["stages"][1] == 1 and "perso" not in chips
     assert chips["stages"][0] == info_cases.plain_label("stages")
     everything = v.infos(None, "inconnue")
-    assert everything["cat"] is None and everything["total"] == 6
+    assert everything["cat"] is None and everything["total"] == 7
 
 
 def test_plain_labels_and_icons():
@@ -94,3 +95,15 @@ def test_page_filters_by_cat_query():
         page = await (await c.get("/infos?cat=zzz")).text()
         assert "Titre stage" in page and "Titre cours" in page
     run(app, scenario)
+
+
+def test_upcoming_always_on_first_page():
+    db = Database(":memory:")
+    for k in range(25):
+        db.add_info(Info(id=f"r{k}", title=f"Récente {k}", category="cours", created_at=NOW - timedelta(minutes=k)))
+    db.add_info(Info(id="old", title="Ancienne", category="cours", day=TODAY + timedelta(days=1),
+                     created_at=NOW - timedelta(days=60)))
+    view = views(db).infos()
+    g = {g["key"]: g for g in view["groups"]}
+    assert [i["id"] for i in g["avenir"]["items"]] == ["old"]
+    assert len(g["nouvelles"]["items"]) == 20 and view["more"]

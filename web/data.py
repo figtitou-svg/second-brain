@@ -1070,7 +1070,9 @@ class Views:
         chips = [(c, info_cases.plain_label(c), k) for c in info_cases.CATEGORIES
                  if (k := sum(1 for i in visible if i.category == c))]
         mine = [i for i in visible if cat is None or i.category == cat]
-        more, items = len(mine) > n, mine[:n]
+        upcoming = [i for i in mine if i.day is not None and i.day >= today]   # peu nombreuses : toutes sur la page 1
+        others = [i for i in mine if i not in upcoming]
+        more, items = len(others) > n, upcoming + others[:n]
         by_source = getattr(self.notes_provider, "by_source", None)
         buckets: dict[str, list[dict]] = {"avenir": [], "nouvelles": [], "recentes": [], "passees": []}
         for i in items:
@@ -1082,10 +1084,10 @@ class Views:
                    "cat_label": info_cases.plain_label(i.category), "icon": info_cases.ICONS.get(i.category, "info")}
             if i.day is not None and i.day >= today:
                 buckets["avenir"].append(row)
+            elif row["past"]:
+                buckets["passees"].append(row)          # date dépassée, même si reçue aujourd'hui (reste « Nouveau »)
             elif not i.seen:
                 buckets["nouvelles"].append(row)
-            elif row["past"]:
-                buckets["passees"].append(row)
             else:
                 buckets["recentes"].append(row)
         buckets["avenir"].sort(key=lambda r: r["day"])
