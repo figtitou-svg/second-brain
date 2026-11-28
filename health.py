@@ -9,6 +9,8 @@ from __future__ import annotations
 import json
 import logging
 import threading
+import time
+import traceback
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -127,15 +129,37 @@ def _html(s: str) -> str:
     return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
-def guard(health: Health, component: str, fn: Callable[[], Any]) -> Callable[[], None]:
+def _summary(value: Any) -> str:
+    if isinstance(value, bool):
+        return ""
+    if isinstance(value, int):
+        return str(value)
+    if isinstance(value, str):
+        return value[:80]
+    return ""
+
+
+def guard(health: Health, component: str, fn: Callable[[], Any], runlog: Any = None) -> Callable[[], None]:
     """Enveloppe d'un job périodique : n'interrompt jamais le planificateur, signale succès/échecs."""
-    def run() -> None:
+    def record(started: datetime, t0: float, ok: bool, result: str = "", error: str = "", trace: str = "") -> None:
+        if runlog is None:
+            return
         try:
-            fn()
+            from runlog import Run
+            runlog.record(Run(component, started, time.monotonic() - t0, ok, result, error, trace[-4000:]))
+        except Exception:  # noqa: BLE001 - le journal ne doit jamais gêner la tâche ni la santé
+            log.warning("journal des passages : %s non enregistré", component, exc_info=True)
+
+    def run() -> None:
+        started, t0 = datetime.now(TZ), time.monotonic()
+        try:
+            value = fn()
         except Exception as exc:  # noqa: BLE001
             log.exception("job %s en échec", component)
+            record(started, t0, False, error=describe(exc)[1], trace=traceback.format_exc())
             health.fail(component, exc)
         else:
+            record(started, t0, True, result=_summary(value))
             health.ok(component)
     return run
 

@@ -134,8 +134,11 @@ def main() -> None:
     from apscheduler.schedulers.background import BackgroundScheduler
     bg = BackgroundScheduler(timezone=sched.tz)
 
+    from runlog import RunLog
+    runlog = RunLog()
+
     def add(component: str, fn, minutes: float) -> None:
-        bg.add_job(health.guard(hl, component, fn), "interval", minutes=minutes,
+        bg.add_job(health.guard(hl, component, fn, runlog=runlog), "interval", minutes=minutes,
                    next_run_time=sched.now(), max_instances=1, coalesce=True, id=component)
 
     add("coach", sched.tick, 5)                                  # relances, briefing, récap du dimanche
