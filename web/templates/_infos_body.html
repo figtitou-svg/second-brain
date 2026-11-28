@@ -1,27 +1,43 @@
-{# Infos : à savoir, rien à faire, rangées en cases (cours, stages, admin, campus, perso). Une case avec du nouveau
-   est ouverte ; « Nouveau » jusqu'à la première ouverture de l'onglet. « Pas utile » apprend au bot.
-   Titres et précisions échappés. #}
+{# Infos : à savoir, rien à faire. Groupes par urgence (à venir, nouvelles, récentes, passées), une ligne par info,
+   le détail et les actions dans un <details>. Titres et précisions échappés. Aucun emoji. #}
+{% from "_icons.html" import ic %}
+{% if infos.chips|length > 1 or infos.cat %}
+<nav class="chips ichips" aria-label="Filtrer par catégorie">
+  <a href="/infos"{% if not infos.cat %} aria-current="true"{% endif %}>Tout</a>
+  {% for cat, label, count in infos.chips %}
+  <a href="/infos?cat={{ cat }}"{% if infos.cat == cat %} aria-current="true"{% endif %}>{{ label }} <span class="muted">{{ count }}</span></a>
+  {% endfor %}
+</nav>
+{% endif %}
 {% if not infos.total %}
 <p class="muted empty-state">Aucune info pour l'instant. Les mails qui annoncent un changement sans rien demander arrivent ici.</p>
 {% else %}
-{% for c in infos.groups %}
-<details class="tgroup infocase"{% if c.open %} open{% endif %}>
-  <summary><span class="gname">{{ c.label }}</span> <span class="muted">{{ c["items"]|length }}</span></summary>
-  <ol class="cards infolist">
-    {% for i in c["items"] %}
-    <li class="rowcard infocard{% if i.new %} new{% endif %}{% if i.past %} past{% endif %}{% if i.important %} important{% endif %}">
-      <p class="meta">
-        {% if i.new %}<span class="tag">Nouveau</span>{% endif %}
-        {% if i.important %}<span class="tag">Important</span>{% endif %}
-        {% if i.day %}<span class="due">{{ i.day|fr_day }}</span>{% endif %}
-        <span class="muted">reçue {{ i.at|fr_day_short }} {{ i.at|hm }}</span>
-      </p>
-      <h2 class="rtitle">{{ i.title }}</h2>
-      {% if i.detail %}<p class="notebody">{{ i.detail }}</p>{% endif %}
-      <div class="row-actions">
-        {% if i.origin %}<a class="applink" href="/notes/{{ i.origin }}">📧 Voir le mail</a>{% endif %}
-        <button type="button" data-cb="inon:{{ i.id }}" aria-label="Pas utile : {{ i.title }}"><span aria-hidden="true">👎 </span>Pas utile</button>
-      </div>
+{% for g in infos.groups %}
+<details class="igroup igroup-{{ g.key }}"{% if g.open %} open{% endif %}>
+  <summary><span class="gname">{{ g.label }}</span> <span class="muted">{{ g["items"]|length }}</span></summary>
+  <ol class="ilist">
+    {% for i in g["items"] %}
+    <li class="irow{% if i.new %} new{% endif %}{% if i.past %} past{% endif %}{% if i.important %} important{% endif %}">
+      <details>
+        <summary>
+          {% if i.days_left is not none and not i.past %}
+          <span class="ibadge{% if i.days_left <= 1 %} amber{% endif %}">{% if i.days_left == 0 %}Aujourd'hui{% elif i.days_left == 1 %}Demain{% else %}J-{{ i.days_left }}{% endif %}</span>
+          {% elif i.day %}<span class="ibadge">{{ i.day|fr_day_short }}</span>
+          {% else %}<span class="ibadge none" aria-hidden="true"></span>{% endif %}
+          <span class="iicon" title="{{ i.cat_label }}">{{ ic(i.icon) }}</span>
+          <span class="ititle">{{ i.title }}</span>
+          {% if i.new %}<span class="idot" title="Nouvelle"></span><span class="sr-only">Nouvelle</span>{% endif %}
+        </summary>
+        <div class="ibody">
+          <p class="muted imeta">{{ i.cat_label }} · reçue {{ i.at|fr_day_short }} {{ i.at|hm }}{% if i.important %} · Important{% endif %}</p>
+          {% if i.detail %}<p class="notebody">{{ i.detail }}</p>{% endif %}
+          <div class="row-actions">
+            <button type="button" data-cb="inok:{{ i.id }}" aria-label="C'est noté : {{ i.title }}">C'est noté</button>
+            <button type="button" data-cb="inon:{{ i.id }}" aria-label="Pas utile : {{ i.title }}">Pas utile</button>
+            {% if i.origin %}<a class="applink" href="/notes/{{ i.origin }}">Voir le mail</a>{% endif %}
+          </div>
+        </div>
+      </details>
     </li>
     {% endfor %}
   </ol>

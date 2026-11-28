@@ -82,7 +82,7 @@ def test_plain_labels_and_icons():
 
 
 def test_page_filters_by_cat_query():
-    from tests.web.test_pages import make
+    from tests.web.test_pages import NOW as PAGE_NOW, make
     from tests.web.test_server import login, run
     app, db = make()
     db.add_info(Info(id="a", title="Titre cours", category="cours"))
@@ -107,3 +107,32 @@ def test_upcoming_always_on_first_page():
     g = {g["key"]: g for g in view["groups"]}
     assert [i["id"] for i in g["avenir"]["items"]] == ["old"]
     assert len(g["nouvelles"]["items"]) == 20 and view["more"]
+
+
+def test_infos_page_rows_badges_and_actions():
+    import re
+    from tests.web.test_pages import NOW as PAGE_NOW, make
+    from tests.web.test_server import login, run
+    class Notes:
+        by_source = staticmethod(lambda source_id: "n7" if source_id == "mail:7" else None)
+    app, db = make(notes=Notes())
+    today = PAGE_NOW.date()
+    db.add_info(Info(id="tom", title="Info demain", category="cours", day=today + timedelta(days=1), source_id="mail:7"))
+    db.add_info(Info(id="far", title="Info lointaine", category="stages", day=today + timedelta(days=3)))
+    db.add_info(Info(id="gone", title="Info passée", category="admin", day=today - timedelta(days=4)))
+
+    async def scenario(c):
+        await login(c)
+        body = await (await c.get("/infos")).text()
+        assert "Demain" in body and "J-3" in body
+        assert re.search(r'class="ibadge amber">\s*Demain', body) and re.search(r'class="ibadge">\s*J-3', body)
+        assert re.search(r'<details class="igroup igroup-passees">', body)        # replié : pas d'attribut open
+        assert re.search(r'<details class="igroup igroup-avenir" open>', body)
+        for i in ("tom", "far", "gone"):
+            assert body.count(f'data-cb="inok:{i}"') == 1 and body.count(f'data-cb="inon:{i}"') == 1
+        assert 'href="/notes/n7"' in body and body.count("Voir le mail") == 1
+        assert 'aria-current="true"' in body and "/infos?cat=stages" in body
+        assert not re.search(r"[\U0001F300-\U0001FAFF]", body)
+        page = await (await c.get("/infos?cat=stages")).text()
+        assert 'data-refresh="/fragment/infos?cat=stages' in page
+    run(app, scenario)
