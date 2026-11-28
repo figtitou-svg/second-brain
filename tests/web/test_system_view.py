@@ -84,3 +84,19 @@ def test_headline_forms():
     assert view([ok, comp("m", "Mail INSA", False)], []).headline == "1 service en panne : Mail INSA."
     assert view([comp("z", "Zed", False), comp("m", "Mail INSA", False)], []).headline == \
         "2 services en panne : Mail INSA, Zed."
+
+
+def test_incidents_window_cap_and_order():
+    days = 24 * 60
+    runs = [run("old_open", 8 * days, False, "still down"),
+            run("old_closed", 8 * days + 10, False, "x"), run("old_closed", 8 * days, True)]
+    # 25 recent closed incidents on distinct services
+    for i in range(25):
+        runs += [run(f"s{i}", 100 + i * 10, False, "e"), run(f"s{i}", 95 + i * 10, True)]
+    comps = [comp(k, k) for k in {r.component for r in runs}]
+    v = view(comps, runs)
+    names = [i.component for i in v.incidents]
+    assert len(v.incidents) == 20 and "old_closed" not in names
+    assert [i.start for i in v.incidents] == sorted((i.start for i in v.incidents), reverse=True)
+    v2 = view([comp("old_open", "O"), comp("old_closed", "C")], runs[:3])
+    assert [i.component for i in v2.incidents] == ["old_open"]

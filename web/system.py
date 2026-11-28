@@ -179,6 +179,6 @@ def system_view(components: list, runlog: RunLog | None, next_runs: dict[str, da
             trace=trace or "", can_run=c.component in next_runs))
     rows.sort(key=lambda r: (r.state != "ko", r.label.lower()))
     cutoff = now - timedelta(days=7)
-    recent = [i for i in incidents(all_runs) if i.start >= cutoff][:20]
+    recent = [i for i in incidents(all_runs) if i.end is None or i.start >= cutoff][:20]
     failing = [r.label for r in rows if r.state == "ko"]
     return SystemView(_headline(failing), rows, recent, errors.entries()[:20], machine, quota)
