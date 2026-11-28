@@ -23,13 +23,13 @@ def views(db):
 
 def seed(db):
     t = NOW - timedelta(hours=1)
-    add = lambda id, cat="cours", day=None, seen=False, **k: (  # noqa: E731
-        db.add_info(Info(id=id, title=f"Info {id}", category=cat, day=day, created_at=t, **k)),
+    add = lambda id, cat="cours", day=None, seen=False, at=t, **k: (  # noqa: E731
+        db.add_info(Info(id=id, title=f"Info {id}", category=cat, day=day, created_at=at, **k)),
         seen and db.mark_infos_seen([id]))
     add("later", day=TODAY + timedelta(days=5))
     add("soon", day=TODAY)
     add("fresh")
-    add("old", seen=True)
+    add("old", seen=True, at=NOW - timedelta(days=5))
     add("gone", day=TODAY - timedelta(days=3), seen=True)
     add("yesterday", day=TODAY - timedelta(days=1))          # reçue aujourd'hui, datée d'hier : « Passées »
     add("stage", cat="stages")
@@ -54,6 +54,18 @@ def test_infos_grouping_and_archived_hidden():
     fresh = g["nouvelles"]["items"][0]
     assert fresh["days_left"] is None and fresh["cat_label"] and fresh["icon"]
     assert view["total"] == 7
+
+
+def test_new_group_survives_opening_and_passed_stay_unseen():
+    db = Database(":memory:")
+    seed(db)
+    v = views(db)
+    first = v.infos()
+    second = v.infos()                                    # un rafraîchissement plus tard : rien n'a bougé de groupe
+    keys = lambda view: {g["key"]: {i["id"] for i in g["items"]} for g in view["groups"]}  # noqa: E731
+    assert keys(first) == keys(second) and keys(second)["nouvelles"] == {"fresh", "stage"}
+    assert not any(i["new"] for g in second["groups"] for i in g["items"] if g["key"] != "passees")
+    assert db.unseen_infos() == 1                         # « yesterday » : replié, donc jamais marqué vu
 
 
 def test_empty_groups_are_omitted():
@@ -126,10 +138,11 @@ def test_infos_page_rows_badges_and_actions():
         body = await (await c.get("/infos")).text()
         assert "Demain" in body and "J-3" in body
         assert re.search(r'class="ibadge amber">\s*Demain', body) and re.search(r'class="ibadge">\s*J-3', body)
-        assert re.search(r'<details class="igroup igroup-passees">', body)        # replié : pas d'attribut open
-        assert re.search(r'<details class="igroup igroup-avenir" open>', body)
+        assert re.search(r'<details class="igroup igroup-passees" data-gkey="infos-passees">', body)        # replié : pas d'attribut open
+        assert re.search(r'<details class="igroup igroup-avenir" data-gkey="infos-avenir" open>', body)
         for i in ("tom", "far", "gone"):
             assert body.count(f'data-cb="inok:{i}"') == 1 and body.count(f'data-cb="inon:{i}"') == 1
+        assert 'data-gkey="info-tom"' in body and 'data-gkey="info-gone"' in body
         assert 'href="/notes/n7"' in body and body.count("Voir le mail") == 1
         assert 'aria-current="true"' in body and "/infos?cat=stages" in body
         assert not re.search(r"[\U0001F300-\U0001FAFF]", body)

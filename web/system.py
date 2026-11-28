@@ -12,6 +12,7 @@ from pathlib import Path
 
 from runlog import Incident, Run, RunLog, incidents
 
+log = logging.getLogger(__name__)
 STARTED = time.time()   # démarrage du processus du bot
 
 
@@ -161,21 +162,43 @@ def _headline(failing: list[str]) -> str:
 
 def system_view(components: list, runlog: RunLog | None, next_runs: dict[str, datetime | None],
                 errors: ErrorLog, machine: Machine, quota: str, now: datetime) -> SystemView:
-    last = runlog.last() if runlog is not None else {}
+    last: dict[str, Run] = {}
+    if runlog is not None:
+        try:
+            last = runlog.last()
+        except Exception:  # noqa: BLE001 - un journal illisible ne doit pas emporter la page
+            log.warning("journal des passages illisible : page Système sans historique", exc_info=True)
+            runlog = None
     rows: list[ServiceRow] = []
     all_runs: list[Run] = []
     for c in components:
-        runs = runlog.recent(c.component, 200) if runlog is not None else []   # le plus récent d'abord
+        runs: list[Run] = []
+        if runlog is not None:
+            try:
+                runs = runlog.recent(c.component, 200)   # le plus récent d'abord
+            except Exception:  # noqa: BLE001
+                log.warning("journal des passages illisible : page Système sans historique", exc_info=True)
+                runlog, last = None, {}
         all_runs += runs
-        ko = not c.ok
+        last_run = last.get(c.component) or (runs[0] if runs else None)
+        # la santé et le journal peuvent désigner des clés différentes (erreur Google, IA : describe() aiguille
+        # l'échec ailleurs) : un dernier passage en échec suffit à mettre la ligne en panne
+        last_failed = last_run is not None and not last_run.ok
+        ko = not c.ok or last_failed
         since = trace = None
+        fails = c.fails
+        reason = ""
         if ko:
-            since = next((i.start for i in incidents(runs) if i.end is None), None)
+            opened = next((i for i in incidents(runs) if i.end is None), None)
+            since = opened.start if opened else None
+            fails = max(c.fails, opened.fails if opened else 0)
             trace = next((r.trace for r in runs if not r.ok), "")
+            reason = ((last_run.error if last_failed else "") or c.last_error or "")
         rows.append(ServiceRow(
-            key=c.component, label=c.label, state="ko" if ko else ("ok" if runs or c.component in last else "idle"),
-            reason=(c.last_error or "") if ko else "", since=since, fails=c.fails,
-            last_run=last.get(c.component) or (runs[0] if runs else None), last_ok=c.last_ok,
+            key=c.component, label=c.label,
+            state="ko" if ko else ("ok" if runs or c.component in last or c.last_ok else "idle"),
+            reason=reason, since=since, fails=fails,
+            last_run=last_run, last_ok=c.last_ok,
             next_run=next_runs.get(c.component), history=[r.ok for r in reversed(runs[:24])],
             trace=trace or "", can_run=c.component in next_runs,
             history_at=[r.started for r in reversed(runs[:24])]))

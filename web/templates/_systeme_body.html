@@ -2,7 +2,7 @@
 {% set m = sv.machine %}
 {% set today = now().date() %}
 {% macro when(dt) %}{% if dt.astimezone(TZ).date() != today %}{{ dt.astimezone(TZ) | fr_day_short }} {% endif %}{{ dt | hm(TZ) }}{% endmacro %}
-{% macro trace_of(text) %}<details class="trace"><summary>Détail technique</summary><pre>{{ text[-4000:] }}</pre></details>{% endmacro %}
+{% macro trace_of(text, key) %}<details class="trace" data-gkey="{{ key }}"><summary>Détail technique</summary><pre>{{ text[-4000:] }}</pre></details>{% endmacro %}
 {% set labels = {} %}{% for s in sv.services %}{% set _ = labels.update({s.key: s.label}) %}{% endfor %}
 {% set ko = sv.services | selectattr("state", "equalto", "ko") | list %}
 <section class="card sys-head {{ 'ko' if ko else 'ok' }}">
@@ -23,6 +23,7 @@
         <span class="svc-state muted">
           {%- if s.state == "ko" %}en panne
           {%- elif s.last_run %}{{ "OK" if s.last_run.ok else "échec" }} à {{ when(s.last_run.started) }}{% if s.last_run.result %} · {{ s.last_run.result }}{% endif %}
+          {%- elif s.last_ok %}OK à {{ when(s.last_ok) }}
           {%- else %}pas encore lancé{% endif %}</span>
         {% if s.can_run %}<button type="button" class="svc-run" data-run="{{ s.key }}">{{ ic("play") }} Relancer maintenant</button>{% endif %}
       </div>
@@ -32,7 +33,7 @@
       <div class="svc-why">
         <p>{{ s.reason or "Raison inconnue." }}</p>
         <p class="muted">{% if s.since %}Depuis {{ when(s.since) }} ({{ s.fails }} {{ "échec" if s.fails == 1 else "échecs" }}){% else %}{{ s.fails }} {{ "échec" if s.fails == 1 else "échecs" }}{% endif %}</p>
-        {% if s.trace %}{{ trace_of(s.trace) }}{% endif %}
+        {% if s.trace %}{{ trace_of(s.trace, 'trace-' ~ s.key) }}{% endif %}
       </div>
       {% endif %}
     </li>{% endfor %}</ul>
@@ -41,7 +42,7 @@
 <section class="card"><h2>Ce qui s'est passé</h2>
   {% if sv.incidents %}
   <ul class="story">{% for i in sv.incidents %}
-    <li class="{{ 'now' if i.end is none else '' }}">
+    <li class="{{ 'ongoing' if i.end is none else '' }}">
       <span class="muted">{{ i.start.astimezone(TZ) | fr_day_short }}</span>
       <strong>{{ labels.get(i.component, i.component) }}</strong>
       <span>{{ i.reason or "Raison inconnue." }}</span>
@@ -55,6 +56,6 @@
   {% if sv.errors %}<ul class="errors">{% for e in sv.errors %}
     <li><span>{{ e.message }}</span>
       <span class="muted">{{ e.logger }} · {{ e.count }} fois · première {{ e.first | ts }} · dernière {{ e.last | ts }}</span>
-      {% if e.trace %}{{ trace_of(e.trace) }}{% endif %}</li>{% endfor %}</ul>
+      {% if e.trace %}{{ trace_of(e.trace, 'err-' ~ loop.index) }}{% endif %}</li>{% endfor %}</ul>
   {% else %}<p class="muted">Aucune erreur depuis le démarrage.</p>{% endif %}
 </section>

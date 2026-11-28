@@ -69,3 +69,15 @@ def test_open_runlog_returns_none_when_unopenable(tmp_path):
     blocker.write_text("x")
     assert open_runlog(blocker / "sub" / "runs.sqlite") is None
     assert open_runlog(tmp_path / "ok.sqlite") is not None
+
+
+def test_record_failure_warns_once_per_hour(caplog, tmp_path):
+    import logging
+    from datetime import datetime
+    from runlog import Run, RunLog
+    log = RunLog(tmp_path / "r.sqlite")
+    log._db.close()
+    with caplog.at_level(logging.WARNING, logger="runlog"):
+        for _ in range(3):
+            log.record(Run("x", datetime.now().astimezone(), 1.0, True))
+    assert len([r for r in caplog.records if r.name == "runlog"]) == 1

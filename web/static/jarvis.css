@@ -277,14 +277,14 @@ a.item:hover{color:var(--ice);background:rgba(91,220,255,.05)}
 .trace pre{margin:4px 0 0;padding:8px;max-height:260px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;
   background:rgba(91,220,255,.06);border:1px solid var(--line);font:12px/1.4 var(--tech);color:var(--ice)}
 .story li{display:flex;flex-direction:column;gap:2px;padding:8px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
-.story li.now strong{color:var(--alert-text)}
+.story li.ongoing strong{color:var(--alert-text)}
 .errors li .trace{margin-top:4px}
 
 /* --- Infos : groupes par urgence, une ligne par info, détail au toucher ---------------------------------------- */
 .ichips{margin:6px 0 12px}
 .igroup{margin-bottom:12px}
-.igroup>summary{display:flex;align-items:baseline;gap:8px;min-height:44px;align-items:center;cursor:pointer;
-  font-family:var(--tech);color:var(--holo);letter-spacing:.04em;text-transform:uppercase;font-size:13px}
+.igroup>summary{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer;
+  font-family:var(--tech);color:var(--holo);font-size:13px}
 .ilist{list-style:none;margin:0;padding:0;border:1px solid var(--trame);border-radius:var(--radius);background:var(--hull)}
 .irow+.irow{border-top:1px solid var(--trame)}
 .irow>details>summary{display:flex;align-items:center;gap:10px;min-height:48px;padding:6px 12px;cursor:pointer;list-style:none}

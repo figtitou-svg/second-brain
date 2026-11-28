@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import sqlite3
 from types import SimpleNamespace
 
 from bot.fakes import FakeCoach, FakeMemory, FakeRouter
@@ -151,3 +152,39 @@ def test_system_fragment_needs_login():
     async def scenario(c):
         return (await c.get("/fragment/systeme", allow_redirects=False)).status
     assert run(app, scenario) == 302
+
+
+# --- relecture finale -------------------------------------------------------------------------------------------
+def test_ongoing_incident_has_its_own_class_and_folds_have_keys():
+    runs = [Run("cal", ago(50), 2.0, False, "", "accès refusé", "PermissionError: nope")]
+    comps = [ComponentState("cal", "Agenda", False, None, 1, "accès refusé")]
+    _, page = fetch(story_app(runs, comps, {"cal": None}), "/systeme")
+    assert 'class="ongoing"' in page and '<li class="now"' not in page
+    assert 'data-gkey="trace-cal"' in page
+
+
+def test_service_with_last_ok_but_no_runs_is_ok_not_waiting():
+    comps = [ComponentState("google_auth", "Autorisation Google", True, ago(7), 0, None)]
+    _, page = fetch(story_app([], comps, {}), "/systeme")
+    assert "OK à" in page and "pas encore lancé" not in page
+
+
+def test_failed_last_run_makes_row_ko_even_if_health_key_is_fine():
+    runs = [Run("gmail", ago(20), 1.0, True), Run("gmail", ago(10), 1.0, False, "", "invalid_grant", "Trace: x")]
+    comps = [ComponentState("gmail", "Gmail", True, ago(20), 0, None),
+             ComponentState("google_auth", "Autorisation Google", False, None, 1, "invalid_grant")]
+    _, page = fetch(story_app(runs, comps, {}), "/systeme")
+    assert "2 services en panne" in page and "Gmail" in page.split("en panne :", 1)[1].split("</strong>")[0]
+    assert "Trace: x" in page
+
+
+def test_system_view_survives_broken_runlog():
+    class Broken:
+        def last(self):
+            return {}
+
+        def recent(self, *a, **k):
+            raise sqlite3.OperationalError("database is locked")
+    comps = [ComponentState("mail", "Mail INSA", True, ago(5), 0, None)]
+    sv = system.system_view(comps, Broken(), {}, system.ErrorLog(), system.machine(), "q", datetime.now(TZ))
+    assert sv.headline == "Tout fonctionne." and sv.services[0].state == "ok" and sv.services[0].history == []

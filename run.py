@@ -139,6 +139,14 @@ def main() -> None:
     from runlog import open_runlog
     runlog = open_runlog()
 
+    def counted(fmt: str, fn):
+        """Tâche qui journalise son compte et le renvoie (colonne « résultat » de la page Système)."""
+        def job():
+            n = fn()
+            log.info(fmt, n)
+            return n
+        return job
+
     def add(component: str, fn, minutes: float) -> None:
         bg.add_job(health.guard(hl, component, fn, runlog=runlog), "interval", minutes=minutes,
                    next_run_time=sched.now(), max_instances=1, coalesce=True, id=component)
@@ -150,39 +158,41 @@ def main() -> None:
     add("projects", lambda: store.projects_idle_check(notify), 15)  # propose la suite des projets sans tâche ouverte
     add("pwatch", lambda: store.projects_watch(notify), 30)         # prévient d'un projet qui stagne ou dont le rendu approche
     add("job_hours", store.ensure_work_quota, 60)                   # 10 h / semaine pour Franck : créées et placées
-    add("autoplan", lambda: log.info("placement auto : %d tâche(s) placée(s)", store.autoplan()), 15)
+    add("autoplan", counted("placement auto : %d tâche(s) placée(s)", store.autoplan), 15)
     add("weekask", lambda: store.monday_question(notify), 30)       # lundi : les tâches que le bot ne sait pas placer
     # enjeu des tâches (1 à 5) noté par Groq d'abord : titre, catégorie, projet, échéance seulement (jamais un mail)
     store.configure_stakes(functools.partial(router.complete, sensitivity="public", prefer_fallback=True, timeout=40))
     # /rdv : texte -> rendez-vous (même confidentialité que les notes) ; photos lues par une IA d'image (Groq, Gemini)
     store.configure_rdv(functools.partial(router.complete, prefer_fallback=True, timeout=40),
                         functools.partial(router.read_image, timeout=60))
-    add("stakes", lambda: log.info("enjeu : %d tâche(s) notée(s)", store.rate_stakes()), 30)
+    add("stakes", counted("enjeu : %d tâche(s) notée(s)", store.rate_stakes), 30)
     add("review", lambda: store.review_ping(notify, shorten.site_url()), 15)   # 21 h : la revue du soir
     news = web_news.NewsCache()                                     # résumé du jour (flux RSS publics + IA)
     news.load_brief()
     brief_llm = functools.partial(router.complete, sensitivity="public", prefer_fallback=True, timeout=60)
 
-    def news_job() -> None:
-        log.info("actus : %d titre(s)", news.refresh())
+    def news_job() -> int:
+        n = news.refresh()
+        log.info("actus : %d titre(s)", n)
         if news.update_brief(brief_llm, sched.now()):
             log.info("actus : résumé du jour écrit")
+        return n
     if news.feeds:
         add("news", news_job, 60)
 
     if not args.no_gmail:
         import ingest_gmail
         gmail = ingest_gmail.build_service()
-        add("gmail", lambda: log.info("gmail : %d nouveau(x) mail(s)", ingest_gmail.poll(gmail, notify)), 15)
+        add("gmail", counted("gmail : %d nouveau(x) mail(s)", lambda: ingest_gmail.poll(gmail, notify)), 15)
         import ingest_imap
         if ingest_imap.config() is not None:            # boîte INSA : seulement si les identifiants sont dans .env
-            add("insa_mail", lambda: log.info("mail INSA : %d nouveau(x) mail(s)", ingest_imap.poll(notify)), 15)
+            add("insa_mail", counted("mail INSA : %d nouveau(x) mail(s)", lambda: ingest_imap.poll(notify)), 15)
 
     import notion_checklist             # cases cochées dans Notion -> tâches terminées (lecture seule)
     checklist = notion_checklist.config()
     if checklist is not None:
         boxes = notion_checklist.HttpBlocks(checklist[0])
-        add("notion_cases", lambda: log.info("notion (cases) : %d tâche(s) terminée(s)", notion_checklist.sync(
+        add("notion_cases", counted("notion (cases) : %d tâche(s) terminée(s)", lambda: notion_checklist.sync(
             db, boxes, checklist[1], lambda tid: store.mark_done(tid))), 30)
 
     if os.getenv("DRIVE_ENABLED", "true").strip().lower() == "true":
@@ -201,7 +211,7 @@ def main() -> None:
         log.info("Notion non configuré (NOTION_TOKEN / NOTION_DB_ID) : synchronisation désactivée")
     else:
         sched.on_task_done = lambda tid: notion_sync.push_done(db, notion, tid)  # coché aussi dans Notion, tout de suite
-        add("notion", lambda: log.info("notion : %s", notion_sync.sync(
+        add("notion", counted("notion : %s", lambda: notion_sync.sync(
             db, notion, notify, lambda tid: store.mark_done(tid), task_buttons, sched)), 15)
 
     bg.start()

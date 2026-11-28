@@ -1064,7 +1064,8 @@ class Views:
         restent signalées pendant cet affichage)."""
         from coach import infos as info_cases
         n = info_page_size(n)
-        today = self.now().date()
+        now = self.now()
+        today = now.date()
         visible = self.db.list_infos(INFO_MAX * 4)       # les plus récentes d'abord
         cat = cat if isinstance(cat, str) and cat in info_cases.CATEGORIES else None
         chips = [(c, info_cases.plain_label(c), k) for c in info_cases.CATEGORIES
@@ -1086,7 +1087,7 @@ class Views:
                 buckets["avenir"].append(row)
             elif row["past"]:
                 buckets["passees"].append(row)          # date dépassée, même si reçue aujourd'hui (reste « Nouveau »)
-            elif not i.seen:
+            elif i.created_at >= now - timedelta(hours=48):   # l'âge, pas « vue » : le groupe ne se vide pas tout seul
                 buckets["nouvelles"].append(row)
             else:
                 buckets["recentes"].append(row)
@@ -1094,7 +1095,8 @@ class Views:
         labels = {"avenir": "À venir", "nouvelles": "Nouvelles", "recentes": "Plus tôt", "passees": "Passées"}
         groups = [{"key": k, "label": labels[k], "items": rows, "open": k != "passees"}
                   for k, rows in buckets.items() if rows]
-        self.db.mark_infos_seen([i.id for i in items])   # seulement celles affichées
+        # seulement celles affichées ouvertes : le groupe « Passées » est replié
+        self.db.mark_infos_seen([i.id for i in items if not (i.day is not None and i.day < today)])
         return {"groups": groups, "chips": chips, "cat": cat, "n": n, "more": more, "next": n + INFO_PAGE,
                 "total": len(mine)}
 

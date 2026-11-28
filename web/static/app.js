@@ -232,6 +232,18 @@
     return refresh.running;
   }
 
+  // pas de rechargement de la page pendant une saisie : on attend le passage suivant
+  let reloadPending = false;
+  function typing() {
+    if (document.querySelector("dialog[open]")) return true;
+    const a = document.activeElement;
+    if (a && a.matches("input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]), textarea, [contenteditable=true]")) return true;
+    for (const f of document.querySelectorAll("textarea, input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit])")) {
+      if (f.value) return true;
+    }
+    return false;
+  }
+
   async function refreshOnce(force) {
     for (const el of document.querySelectorAll("[data-refresh]")) {
       if (inUse(el, force)) continue;
@@ -241,7 +253,9 @@
         const r = await fetch(el.dataset.refresh, {credentials: "same-origin", signal: ctrl.signal});
         if (r.redirected || r.status === 401) { location.href = "/login"; return; }
         const served = r.headers.get("X-App-Version");
-        if (r.ok && served && appVersion && served !== appVersion) { location.reload(); return; }   // nouveau déploiement
+        if (r.ok && (reloadPending || (served && appVersion && served !== appVersion))) {   // nouveau déploiement
+          if (typing()) reloadPending = true; else { location.reload(); return; }
+        }
         if (r.ok) {
           const html = await r.text();
           if (!inUse(el, force)) replaceKeepingFolds(el, html);

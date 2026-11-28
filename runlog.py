@@ -1,6 +1,7 @@
 """Journal des passages des tâches de fond : durée, résultat ou erreur détaillée, gardés quelques jours."""
 from __future__ import annotations
 
+import logging
 import sqlite3
 import threading
 from dataclasses import dataclass
@@ -8,6 +9,8 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from health import TZ
+
+log = logging.getLogger("runlog")
 
 
 @dataclass(frozen=True)
@@ -39,6 +42,7 @@ class RunLog:
         self.keep = timedelta(days=keep_days)
         self._lock = threading.Lock()
         self._last_purge: datetime | None = None
+        self._last_warn: datetime | None = None
         path.parent.mkdir(parents=True, exist_ok=True)
         self._db = sqlite3.connect(str(path), check_same_thread=False)
         with self._lock:
@@ -59,7 +63,10 @@ class RunLog:
                     self._last_purge = now
                 self._db.commit()
         except Exception:  # noqa: BLE001 - le journal ne doit jamais gêner une tâche
-            pass
+            now = datetime.now(timezone.utc)
+            if self._last_warn is None or now - self._last_warn >= timedelta(hours=1):   # une fois par heure
+                self._last_warn = now
+                log.warning("journal des passages : %s non enregistré", run.component, exc_info=True)
 
     @staticmethod
     def _row(r: tuple) -> Run:
