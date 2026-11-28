@@ -137,11 +137,22 @@ def _hm(moment: datetime, tz: tzinfo | None = None) -> str:
     return f"{moment:%Hh%M}"
 
 
+def asset_version(static_dir: Path = HERE / "static") -> str:
+    """Empreinte du contenu de web/static : change quand un fichier change, et pas autrement."""
+    digest = hashlib.sha1()
+    for path in sorted(p for p in static_dir.rglob("*") if p.is_file()):
+        digest.update(path.relative_to(static_dir).as_posix().encode("utf-8"))
+        digest.update(path.read_bytes())
+    return digest.hexdigest()[:10]
+
+
 def create_app(deps: Deps, password: str, secret: str, clock: Callable[[], float] = time.time,
                badge_clock: Callable[[], float] = time.monotonic) -> web.Application:
     env = jinja2.Environment(loader=jinja2.FileSystemLoader(HERE / "templates"), autoescape=True)
     env.filters["tg"] = lambda text: Markup(actions.safe_html(text))   # HTML Telegram filtré par safe_html
     env.filters["linkify"] = lambda text: Markup(actions.linkify(text))  # adresses cliquables (Notion : ouvre l'appli)
+    version = asset_version()                                            # ?v= des fichiers + en-tête X-App-Version
+    env.globals["v"] = version
     env.globals["timedelta"] = timedelta                                # navigation jour / semaine de l'Agenda
     env.filters["fr_day"] = fmt.day_long                                 # « mardi 27 octobre »
     env.filters["fr_day_short"] = fmt.day_short                          # « mar. 27 oct. »
@@ -510,6 +521,7 @@ def create_app(deps: Deps, password: str, secret: str, clock: Callable[[], float
             response.headers.setdefault("Cache-Control", "no-cache")
         else:
             response.headers.setdefault("Cache-Control", "no-store")
+            response.headers.setdefault("X-App-Version", version)   # la page ouverte se recharge si elle diffère
 
     app = web.Application()
     app.on_response_prepare.append(security_headers)

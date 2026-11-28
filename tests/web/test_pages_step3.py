@@ -11,7 +11,7 @@ from tests.coach.conftest import dt
 from tests.web.test_data_step3 import FakeNotes
 from tests.web.test_pages import NOW, make
 from tests.web.test_server import csrf_of, login, run
-from web import data
+from web import data, server
 
 NEW = ["/a-trier", "/suggestions", "/a-voir", "/notes"]
 
@@ -250,7 +250,7 @@ def test_no_inline_scripts_in_new_pages():
         for url in NEW + ["/notes/n1", "/notes?q=code"]:
             text = await (await c.get(url)).text()
             assert not re.search(r"<[a-z][^>]*\son[a-z]+\s*=", text, re.I), url
-            assert re.findall(r"<script[^>]*>", text) == ['<script src="/static/app.js" defer>', '<script src="/static/dash.js" defer>'], url
+            assert re.findall(r"<script[^>]*>", text) == [f'<script src="/static/app.js?v={server.asset_version()}" defer>', f'<script src="/static/dash.js?v={server.asset_version()}" defer>'], url
     run(app, scenario)
 
 
@@ -406,7 +406,7 @@ def test_new_pages_with_data_have_no_inline_script_or_safe_style():
         for url in ("/a-trier", "/suggestions"):
             text = await (await c.get(url)).text()
             assert not re.search(r"<[a-z][^>]*\son[a-z]+\s*=", text, re.I), url
-            assert re.findall(r"<script[^>]*>", text) == ['<script src="/static/app.js" defer>', '<script src="/static/dash.js" defer>'], url
+            assert re.findall(r"<script[^>]*>", text) == [f'<script src="/static/app.js?v={server.asset_version()}" defer>', f'<script src="/static/dash.js?v={server.asset_version()}" defer>'], url
             assert all(re.fullmatch(r"--c: #[0-9A-Fa-f]{6}", s) for s in re.findall(r'style="([^"]*)"', text.split("<main")[1])), url
             assert "http://" not in text and "https://" not in text, url
     run(app, scenario)

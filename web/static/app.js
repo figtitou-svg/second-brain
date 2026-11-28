@@ -1,6 +1,7 @@
 // web/static/app.js — clics, saisie, rafraîchissement ; aucune dépendance
 (() => {
   const csrf = document.querySelector('meta[name="csrf"]')?.content || "";
+  const appVersion = document.querySelector('meta[name="app-version"]')?.content || "";
   const toast = document.getElementById("toast");
   const offline = document.getElementById("offline");
 
@@ -239,6 +240,8 @@
       try {
         const r = await fetch(el.dataset.refresh, {credentials: "same-origin", signal: ctrl.signal});
         if (r.redirected || r.status === 401) { location.href = "/login"; return; }
+        const served = r.headers.get("X-App-Version");
+        if (r.ok && served && appVersion && served !== appVersion) { location.reload(); return; }   // nouveau déploiement
         if (r.ok) {
           const html = await r.text();
           if (!inUse(el, force)) replaceKeepingFolds(el, html);

@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="csrf" content="{{ csrf }}">
+<meta name="app-version" content="{{ v }}">
 <meta name="color-scheme" content="dark">
 <title>{% block title %}Second Brain{% endblock %}</title>
 <link rel="manifest" href="/static/manifest.webmanifest">
@@ -14,10 +15,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Second Brain">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="/static/app.css">
-<link rel="stylesheet" href="/static/theme.css">
-<link rel="stylesheet" href="/static/dash.css">
-<link rel="stylesheet" href="/static/jarvis.css">
+<link rel="stylesheet" href="/static/app.css?v={{ v }}">
+<link rel="stylesheet" href="/static/theme.css?v={{ v }}">
+<link rel="stylesheet" href="/static/dash.css?v={{ v }}">
+<link rel="stylesheet" href="/static/jarvis.css?v={{ v }}">
 </head>
 <body>
 {% include "_icons.html" %}
@@ -72,7 +73,7 @@
   <a href="/a-voir"{% if path == "/a-voir" %} aria-current="page"{% endif %}>{{ ic("eye") }}À voir{% if nv is number and nv > 0 %}<b class="badge" aria-hidden="true">{{ nv }}</b><span class="sr-only">({{ nv }} non lu{{ "s" if nv > 1 }})</span>{% endif %}</a>
 </nav>
 {% endif %}
-<script src="/static/app.js" defer></script>
-<script src="/static/dash.js" defer></script>
+<script src="/static/app.js?v={{ v }}" defer></script>
+<script src="/static/dash.js?v={{ v }}" defer></script>
 </body>
 </html>
