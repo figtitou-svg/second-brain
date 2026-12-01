@@ -156,3 +156,18 @@ def test_notion_row_does_not_reopen_a_finished_task_twice():
     run_sync(db, FakeNotion(ROWS[:1]), sent)
     assert db.get_task(done.id).status == "done"  # Notion reste la source : la ligne « À faire » est suivie
     assert db.get_task(notion_sync.task_id("aaaa-1")) is not None
+
+
+def test_link_and_notes_become_the_task_description():
+    db, _s, sent = env()
+    row = Row("eeee-5", "HTB — S'inscrire", "CTF", "2026-12-04", "À faire",
+              link="https://ctf.hackthebox.com", notes="1) Créer un compte 2) S'inscrire avec le mail INSA")
+    run_sync(db, FakeNotion([row]), sent)
+    t = db.get_task(notion_sync.task_id("eeee-5"))
+    assert t.description == "Lien : https://ctf.hackthebox.com\n\n1) Créer un compte 2) S'inscrire avec le mail INSA"
+    row.notes = "Nouvelle marche à suivre"           # modifié dans Notion : la tâche suit
+    run_sync(db, FakeNotion([row]), sent)
+    assert db.get_task(t.id).description.endswith("Nouvelle marche à suivre")
+    bare = Row("ffff-6", "Sans lien", "EPS", "2026-12-04", "À faire")
+    run_sync(db, FakeNotion([row, bare]), sent)
+    assert db.get_task(notion_sync.task_id("ffff-6")).description is None

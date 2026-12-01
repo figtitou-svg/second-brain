@@ -39,6 +39,8 @@ class Row:
     subject: str | None
     due: str | None  # AAAA-MM-JJ (ou date-heure ISO)
     status: str | None
+    link: str | None = None   # propriété « Lien » (adresse d'inscription, de la ressource…)
+    notes: str = ""           # propriété « Notes » (marche à suivre)
 
 
 class NotionClient(Protocol):
@@ -70,7 +72,9 @@ class HttpNotion:
                     page_id=p["id"], title=title,
                     subject=((pr.get("Matière") or {}).get("select") or {}).get("name"),
                     due=date["start"] if date else None,
-                    status=((pr.get("Statut") or {}).get("select") or {}).get("name")))
+                    status=((pr.get("Statut") or {}).get("select") or {}).get("name"),
+                    link=(pr.get("Lien") or {}).get("url"),
+                    notes="".join(t.get("plain_text", "") for t in (pr.get("Notes") or {}).get("rich_text") or [])))
             if not data.get("has_more"):
                 return rows
             cursor = data["next_cursor"]
@@ -94,6 +98,19 @@ def _due(value: str) -> datetime:
         return datetime.combine(datetime.fromisoformat(value).date(), time(23, 59), tzinfo=TZ)
     d = datetime.fromisoformat(value)
     return d if d.tzinfo else d.replace(tzinfo=TZ)
+
+
+DESC_MAX = 2000
+
+
+def _description(row: Row) -> str | None:
+    """Description de la tâche tirée de Notion : le lien d'abord, puis les notes (marche à suivre)."""
+    parts = []
+    if row.link and row.link.startswith(("http://", "https://")):
+        parts.append(f"Lien : {row.link}")
+    if row.notes.strip():
+        parts.append(row.notes.strip())
+    return "\n\n".join(parts)[:DESC_MAX] or None
 
 
 def _title(row: Row) -> str:
@@ -149,14 +166,18 @@ def sync(db: Database, client: NotionClient, notify: Callable[[str, Any], None],
                 minutes = twin.estimated_minutes  # la durée déjà choisie est gardée
                 merged[tid] = twin.title
             t = Task(id=tid, title=title, due=due, estimated_minutes=minutes,
-                     priority="medium", source_id=f"notion:{row.page_id}")
+                     priority="medium", source_id=f"notion:{row.page_id}", description=_description(row))
             t = project_service.attach_by_category(db, t)
             db.upsert_task(t)
             fresh.append(t)
             stats["new"] += 1
-        elif local.status in ("pending", "scheduled") and (local.title != title or local.due != due):
-            db.upsert_task(project_service.attach_by_category(
-                db, local.model_copy(update={"title": title, "due": due})))
+        elif local.status in ("pending", "scheduled") and (
+                local.title != title or local.due != due
+                or (_description(row) is not None and local.description != _description(row))):
+            update = {"title": title, "due": due}
+            if _description(row) is not None:       # Notion fait foi pour le lien et les notes
+                update["description"] = _description(row)
+            db.upsert_task(project_service.attach_by_category(db, local.model_copy(update=update)))
             stats["updated"] += 1
 
     # Telegram -> Notion : tâches terminées ici, encore « À faire » là-bas
