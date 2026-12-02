@@ -1,0 +1,66 @@
+{# Recherche de stage : copie Notion tenue par le service stage-page (lecture seule). Tout texte vient de Notion :
+   échappé. Les liens ouvrent la fiche Notion du contact. #}
+{% from "_icons.html" import ic %}
+{% set v = st.view %}
+<div class="stg-head">
+  <p class="muted">{% if v and v.maj %}Notion lu le {{ v.maj|fr_day_short }} à {{ v.maj|hm }}{% else %}Pas encore de copie de Notion{% endif %}
+    {% if v and v.stale %}<span class="stg-stale">· la copie date de plus d'une heure</span>{% endif %}</p>
+  <div class="stg-tools">
+    <button type="button" data-stages-refresh>{{ ic("refresh") }}Relire Notion</button>
+    <a class="button" href="{{ st.full_url }}" target="_blank" rel="noopener">{{ ic("external") }}Page complète</a>
+  </div>
+</div>
+{% if not v %}
+<p class="muted empty-state">La copie de Notion est introuvable. Le service de suivi des stages tourne-t-il sur la VM ? Essaie « Relire Notion ».</p>
+{% else %}
+<div class="stg-kpis">{% for label, val in v.kpis %}<div class="stg-kpi"><b>{{ val }}</b><span>{{ label }}</span></div>{% endfor %}</div>
+
+<div class="stg-grid">
+  <section class="card stg-seance{% if v.seance_late %} late{% endif %}" aria-labelledby="stg-s">
+    <h2 id="stg-s">Prochaine séance</h2>
+    {% if v.seance %}<p class="stg-big">{{ v.seance|fr_day }}{% if v.seance_late %} · en retard{% endif %}</p>
+      {% if v.seance_notes %}<p class="notebody">{{ v.seance_notes }}</p>{% endif %}
+    {% else %}<p class="muted">Aucune séance prévue.</p>{% endif %}
+    {% if v.attente %}<h3>En attente de toi{% if v.attente_de %} <span class="muted">(séance du {{ v.attente_de|fr_day_short }})</span>{% endif %}</h3>
+      <ul class="stg-list">{% for l in v.attente %}<li>{{ l }}</li>{% endfor %}</ul>{% endif %}
+  </section>
+
+  <section class="card" aria-labelledby="stg-r">
+    <h2 id="stg-r">Réponses à traiter <span class="count">{{ v.reponses|length }}</span></h2>
+    {% if v.reponses %}<ul class="stg-list">{% for c in v.reponses %}
+      <li>{% if c.url %}<a href="{{ c.url }}" target="_blank" rel="noopener">{{ c.nom }}</a>{% else %}{{ c.nom }}{% endif %}
+        <span class="muted">· {{ c.entreprise }}{% if c.derniere_reponse %} · reçue le {{ c.derniere_reponse|fr_day_short }}{% endif %}</span></li>{% endfor %}</ul>
+    {% else %}<p class="muted">Aucune réponse en attente.</p>{% endif %}
+    {% if v.echanges %}<h3>Échanges prévus</h3><ul class="stg-list">{% for c in v.echanges %}
+      <li>{% if c.url %}<a href="{{ c.url }}" target="_blank" rel="noopener">{{ c.nom }}</a>{% else %}{{ c.nom }}{% endif %} <span class="muted">· {{ c.entreprise }}</span></li>{% endfor %}</ul>{% endif %}
+    {% if v.a_preparer %}<h3>À préparer</h3><ul class="stg-list">{% for t, d, u in v.a_preparer %}
+      <li>{% if u %}<a href="{{ u }}" target="_blank" rel="noopener">{{ t }}</a>{% else %}{{ t }}{% endif %}{% if d %} <span class="muted">· {{ d|fr_day_short }}</span>{% endif %}</li>{% endfor %}</ul>{% endif %}
+  </section>
+
+  <section class="card stg-wide" aria-labelledby="stg-rel">
+    <h2 id="stg-rel">Relances des 14 prochains jours <span class="count">{{ v.relances|length }}</span></h2>
+    {% if v.relances %}<ol class="stg-rel">{% for r in v.relances %}
+      <li class="{{ r.state }}"><span class="stg-day">{% if r.state == "today" %}Aujourd'hui{% else %}{{ r.day|fr_day_short }}{% endif %}</span>
+        <span class="stg-who">{% if r.contact.url %}<a href="{{ r.contact.url }}" target="_blank" rel="noopener">{{ r.contact.nom }}</a>{% else %}{{ r.contact.nom }}{% endif %}</span>
+        <span class="muted">{{ r.contact.entreprise }}</span></li>{% endfor %}</ol>
+    {% else %}<p class="muted">Aucune relance dans les 14 prochains jours.</p>{% endif %}
+  </section>
+</div>
+
+<section class="stg-contacts" aria-labelledby="stg-c">
+  <h2 id="stg-c" class="ck-h">Contacts <span class="muted">{{ v.contacts|length }}{% if v.statut %} · {{ v.statut }}{% endif %}</span></h2>
+  <nav class="chips" aria-label="Filtrer par statut">
+    <a href="/stages"{% if not v.statut %} aria-current="true"{% endif %}>Tous</a>
+    {% for s, n in v.chips %}<a href="/stages?statut={{ s|urlencode }}"{% if v.statut == s %} aria-current="true"{% endif %}>{{ s }} <span class="n">{{ n }}</span></a>{% endfor %}
+  </nav>
+  <table class="stg-table">
+    <thead><tr><th>Contact</th><th>Entreprise</th><th class="opt">Poste</th><th>Statut</th><th class="opt">Dernier envoi</th><th>Relance</th></tr></thead>
+    <tbody>{% for c in v.contacts %}
+      <tr><td>{% if c.url %}<a href="{{ c.url }}" target="_blank" rel="noopener">{{ c.nom }}</a>{% else %}{{ c.nom }}{% endif %}</td>
+        <td>{{ c.entreprise }}</td><td class="opt muted">{{ c.poste }}</td><td><span class="tag stg-st">{{ c.statut }}</span></td>
+        <td class="opt muted">{{ c.dernier_envoi|fr_day_short if c.dernier_envoi else "—" }}</td>
+        <td>{{ c.prochaine_relance|fr_day_short if c.prochaine_relance else "—" }}</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}

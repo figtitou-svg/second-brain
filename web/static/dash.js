@@ -397,4 +397,16 @@
     setTimeout(() => SB.refresh(true), 8000);   // le temps que la tâche se termine
     setTimeout(() => { btn.disabled = false; }, 8000);
   });
+
+  // --- page Stages : « Relire Notion » -------------------------------------------------------------------------------
+  document.addEventListener("click", async (ev) => {
+    const btn = ev.target.closest?.("[data-stages-refresh]");
+    if (!btn || btn.disabled) return;
+    btn.disabled = true;
+    btn.setAttribute("aria-busy", "true");
+    const html = await SB.post("/stages/relire", {});
+    btn.disabled = false;
+    btn.removeAttribute("aria-busy");
+    if (html !== null) { SB.show(html); SB.refresh(true); }
+  });
 })();

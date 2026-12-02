@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block title %}Stages · Second Brain{% endblock %}
+{% block main %}
+<h1>Stages</h1>
+<section id="stages" data-refresh="/fragment/stages{% if st.statut %}?statut={{ st.statut|urlencode }}{% endif %}">{% include "_stages_body.html" %}</section>
+{% endblock %}

@@ -307,3 +307,29 @@ a.item:hover{color:var(--ice);background:rgba(91,220,255,.05)}
   .ibadge{min-width:0}
   .ititle{flex-basis:100%;order:3}
 }
+
+/* --- page Stages ------------------------------------------------------------------------------------------- */
+.stg-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;margin-top:6px}
+.stg-head p{margin:0}.stg-stale{color:var(--amber)}
+.stg-tools{display:flex;gap:8px;flex-wrap:wrap}
+.stg-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:14px 0}
+.stg-kpi{padding:10px 12px;border-radius:2px;background:rgba(10,27,41,.86);box-shadow:inset 0 0 0 1px var(--holo-faint)}
+.stg-kpi b{display:block;font:700 24px var(--tech);color:var(--ice)}.stg-kpi span{font-size:13px;color:var(--mist)}
+.stg-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.stg-grid .card{margin:0}.stg-grid h2{margin:0 0 8px;font-size:15px;color:var(--ice)}
+.stg-grid h3{margin:12px 0 6px;font-size:13px;color:var(--mist);font-weight:500}
+.stg-big{font:600 18px var(--tech);margin:0 0 6px;color:var(--holo)}
+.stg-seance.late .stg-big{color:var(--signal)}
+.stg-list{margin:0;padding-left:18px}.stg-list li{margin:4px 0;overflow-wrap:anywhere}
+.stg-rel{list-style:none;padding:0;margin:0;display:flex;flex-direction:column}
+.stg-rel li{display:grid;grid-template-columns:110px minmax(0,1fr) minmax(0,1fr);gap:8px;padding:6px 0;border-top:1px solid var(--holo-faint)}
+.stg-rel li:first-child{border-top:0}
+.stg-rel .stg-day{font:600 13px var(--tech);color:var(--mist)}
+.stg-rel li.late .stg-day{color:var(--signal)}.stg-rel li.today .stg-day{color:var(--amber)}
+.stg-contacts{margin-top:18px}
+.stg-table{width:100%;border-collapse:collapse;margin-top:10px;font-size:14px}
+.stg-table th,.stg-table td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--holo-faint);vertical-align:top}
+.stg-table th{color:var(--mist);font:500 13px var(--tech)}
+.stg-st{background:var(--hull-2);color:var(--ice);box-shadow:inset 0 0 0 1px var(--holo-faint)}
+@media (min-width:1100px){.stg-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.stg-wide{grid-column:1/-1}}
+@media (max-width:640px){.stg-table .opt{display:none}.stg-rel li{grid-template-columns:90px minmax(0,1fr)}.stg-rel li>.muted{grid-column:2}}

@@ -982,10 +982,19 @@ class Views:
     """Ce que lisent les pages « Organisation » : une méthode par page, le temps injectable pour les tests."""
 
     def __init__(self, db: Database, sched, agenda_cache: AgendaCache, clock: Callable[[], datetime] | None = None,
-                 notes=None) -> None:
+                 notes=None, stages_path=None) -> None:
         self.db, self.sched, self.agenda_cache = db, sched, agenda_cache
         self._clock = clock
         self.notes_provider = notes     # recent(limit) / search(query, k) / get(doc_id), ou None
+        self.stages_path = stages_path  # copie Notion du service stage-page (None : emplacement par défaut)
+
+    def stages(self, statut: str | None = None) -> dict:
+        """Page Stages : la recherche de stage lue dans la copie Notion du service stage-page (lecture seule)."""
+        from web import stages as stage_view
+        now = self.now()
+        path = self.stages_path or stage_view.snapshot_path()
+        view = stage_view.build(stage_view.read(path), now.date(), statut, now, stage_view.full_page_url())
+        return {"view": view, "statut": view.statut if view else None, "full_url": stage_view.full_page_url()}
 
     def now(self) -> datetime:
         return (self._clock() if self._clock else self.sched.now()).astimezone(self.sched.tz)

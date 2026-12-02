@@ -406,6 +406,13 @@ def create_app(deps: Deps, password: str, secret: str, clock: Callable[[], float
         changed()
         return page("_exchange.html", request, ex=actions.Exchange(time.time(), "", [Reply(text)]))
 
+    async def stages_refresh(request: web.Request) -> web.Response:
+        """Page Stages : demande au service stage-page de relire Notion tout de suite."""
+        from web import stages as stage_view
+        text = await blocking(stage_view.refresh)
+        changed()
+        return page("_exchange.html", request, ex=actions.Exchange(time.time(), "", [Reply(text)]))
+
     async def rerun(request: web.Request) -> web.Response:
         """Page Système : relance tout de suite une tâche de fond connue du planificateur."""
         form = await request.post()
@@ -511,6 +518,7 @@ def create_app(deps: Deps, password: str, secret: str, clock: Callable[[], float
         "infos": organisation("infos", "infos", "infos", lambda request: (request.query.get("n"), request.query.get("cat"))),
         # requête nettoyée ici (≤ 200 caractères, espaces normalisés) : c'est elle que reprend data-refresh
         "notes": organisation("notes", "notes", "notes", lambda request: (clean_query(request.query.get("q", "")),)),
+        "stages": organisation("stages", "st", "stages", lambda request: (request.query.get("statut"),)),
     }
 
     def detail(name: str, key: str, method: str, not_found: str) -> tuple[Callable, Callable]:
@@ -567,6 +575,7 @@ def create_app(deps: Deps, password: str, secret: str, clock: Callable[[], float
         web.post("/a-voir/lu", protected(mark_read)),
         web.post("/agenda/deplacer", protected(move_item)),
         web.post("/systeme/relancer", protected(rerun)),
+        web.post("/stages/relire", protected(stages_refresh)),
         web.get("/events", protected(events)), web.get("/fragment/message/{id}", protected(message_fragment)),
         *[route for name, (full, fragment) in pages.items()
           for route in (web.get(f"/{name}", protected(full)), web.get(f"/fragment/{name}", protected(fragment)))],
